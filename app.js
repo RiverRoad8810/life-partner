@@ -618,7 +618,7 @@ function listHtml() {
   }).join('')}</div>`;
 }
 
-// ---------------- 12ヶ月の支払い予定（カテゴリ別の積み上げ棒グラフ）
+// ---------------- 12ヶ月の支払い予定（月ごとの合計の折れ線グラフ）
 function drawBars() {
   const el = $('bars');
   if (!el) return;
@@ -632,25 +632,36 @@ function drawBars() {
   });
   const max = Math.max(...data.map(d => d.total), 1);
   const peak = data.reduce((a, d) => (d.total > a.total ? d : a), data[0]);
-  const W = 400, H = 210, L = 2, R = 2, T = 22, B = 24;
-  const bw = (W - L - R) / 12;
+  // 折れ線グラフ（月ごとの合計）。目盛り線3本、点にカーソルを合わせると金額
+  const W = 400, H = 210, L = 16, R = 16, T = 26, B = 26;
+  const step = (W - L - R) / 11;
   const css = getComputedStyle(document.documentElement);
   const muted = css.getPropertyValue('--muted').trim(), accent = css.getPropertyValue('--accent').trim();
+  const border = css.getPropertyValue('--border').trim(), card = css.getPropertyValue('--card').trim();
+  const px = i => L + i * step;
+  const py = v => H - B - (v / max) * (H - T - B);
+  const pts = data.map((d, i) => [px(i), py(d.total)]);
+  const line = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+  const area = `${line} L${px(11).toFixed(1)},${H - B} L${px(0).toFixed(1)},${H - B} Z`;
+  const grid = [0, 0.5, 1].map(f => {
+    const y = H - B - f * (H - T - B);
+    return `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="${border}" stroke-width="1" ${f ? 'stroke-dasharray="3 4"' : ''}/>`;
+  }).join('');
   el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t('secBars'))}">
+    <defs><linearGradient id="lineFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="${accent}" stop-opacity=".22"/><stop offset="1" stop-color="${accent}" stop-opacity="0"/>
+    </linearGradient></defs>
+    ${grid}
+    <path d="${area}" fill="url(#lineFill)"/>
+    <path d="${line}" fill="none" stroke="${accent}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
     ${data.map((d, i) => {
-      let y = H - B;
-      const x = L + i * bw + bw * 0.2, w = bw * 0.6;
-      const segs = CATS.filter(c => d.byCat[c.id]).map((c, j, arr) => {
-        const h = (d.byCat[c.id] / max) * (H - T - B);
-        y -= h;
-        const top = j === arr.length - 1; // 一番上だけ角を丸める
-        return `<rect x="${x}" y="${y}" width="${w}" height="${Math.max(0, h - 1)}" fill="${c.color}" rx="${top ? 4 : 0}"><title>${esc(fmtMonth(d.m))} ${esc(catName(c.id))} ${money(d.byCat[c.id])}</title></rect>`;
-      }).join('');
+      const [x, y] = pts[i];
       const isPeak = d === peak && d.total > 0;
-      return `${segs}
-        <text x="${x + w / 2}" y="${y - 6}" text-anchor="middle" font-size="11" fill="${isPeak ? accent : muted}" font-weight="${isPeak ? 700 : 400}">${d.total ? moneyShort(d.total) : ''}</text>
-        <text x="${x + w / 2}" y="${H - 8}" text-anchor="middle" font-size="11" fill="${muted}">${esc(fmtMonth(d.m))}</text>
-        ${d.m.getMonth() === 0 && i > 0 ? `<text x="${x + w / 2}" y="${T - 12}" text-anchor="middle" font-size="10" fill="${muted}">${d.m.getFullYear()}</text>` : ''}`;
+      const label = isPeak || i === 0; // 数字は今月と最も多い月だけ（重なりを防ぐ）
+      return `<circle cx="${x}" cy="${y}" r="${isPeak ? 5 : 3.5}" fill="${isPeak ? accent : card}" stroke="${accent}" stroke-width="2"><title>${esc(fmtMonth(d.m))} ${money(d.total)}</title></circle>
+        ${label && d.total ? `<text x="${Math.min(W - 18, Math.max(18, x))}" y="${y - 10}" text-anchor="middle" font-size="11" fill="${isPeak ? accent : muted}" font-weight="${isPeak ? 700 : 500}">${moneyShort(d.total)}</text>` : ''}
+        <text x="${x}" y="${H - 8}" text-anchor="middle" font-size="11" fill="${muted}">${esc(fmtMonth(d.m))}</text>
+        ${d.m.getMonth() === 0 && i > 0 ? `<text x="${x}" y="${T - 14}" text-anchor="middle" font-size="10" fill="${muted}">${d.m.getFullYear()}</text>` : ''}`;
     }).join('')}
   </svg>
   <p class="sumline">${t('barsPeak', { m: esc(fmtMonth(peak.m)), a: money(peak.total) })}</p>`;
