@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ライフパートナー</title>
 <meta name="description" content="Track subscriptions and regular bills: monthly and yearly totals, upcoming renewals, and what is worth cancelling. Data stays on your device.">
-<meta name="theme-color" content="#0e1a2b">
+<meta name="theme-color" content="#f3f6fa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f141b" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
@@ -13,47 +14,108 @@
 </head>
 <body>
 <header class="top">
-  <div class="brand"><img src="icon.svg" alt="" width="28" height="28"><span data-i18n="appName"></span><span class="beta">BETA</span></div>
-  <div class="spacer"></div>
-  <button class="btn primary" id="addBtn" data-i18n="add"></button>
-  <button class="btn icon" id="menuBtn" data-i18n-aria="menu">⋯</button>
-  <div class="menu panel" id="menu" hidden>
-    <div class="menu-row"><span data-i18n="menuLang"></span><select id="langSel"></select></div>
-    <div class="menu-row"><span data-i18n="menuCurrency"></span><select id="curSel"></select></div>
-    <small class="menu-note" data-i18n="curNote"></small>
-    <hr>
-    <button data-act="quick" data-i18n="quickAdd"></button>
-    <hr>
-    <button data-act="ics" data-i18n="menuIcs"></button>
-    <button data-act="export" data-i18n="menuExport"></button>
-    <button data-act="import" data-i18n="menuImport"></button>
-    <button data-act="csv" data-i18n="menuCsv"></button>
-    <hr>
-    <button data-act="sample" data-i18n="menuSample"></button>
-    <button data-act="clear" class="danger" data-i18n="menuClear"></button>
-    <hr>
-    <a class="menu-link" id="privacyLink" href="privacy.html" data-i18n="menuPrivacy"></a>
+  <div class="top-in">
+    <img src="icon.svg" alt="" width="28" height="28">
+    <h1 class="top-title" id="pageTitle"></h1>
+    <span class="beta">BETA</span>
   </div>
-  <input type="file" id="importFile" accept="application/json,.json" hidden>
 </header>
 
 <div class="storage-warn" id="storageWarn" data-i18n="storageWarn" hidden></div>
 
-<main id="main"></main>
+<main id="main">
+  <div class="view" id="view-home"></div>
+  <div class="view" id="view-stats" hidden></div>
+  <div class="view" id="view-schedule" hidden></div>
 
-<footer class="foot">
-  <p data-i18n="foot1"></p>
-  <p data-i18n-html="foot2"></p>
-  <p data-i18n="foot3"></p>
-  <p><a id="privacyLink2" href="privacy.html" data-i18n="footPrivacy"></a></p>
-</footer>
+  <!-- 設定（固定の画面。言語・通貨のセレクトは app.js の applyStaticText で中身を入れる） -->
+  <div class="view" id="view-settings" hidden>
+    <section class="card">
+      <h2 class="sec" data-i18n="setGeneral"></h2>
+      <div class="set-row"><label for="langSel" data-i18n="menuLang"></label><select id="langSel"></select></div>
+      <div class="set-row"><label for="curSel" data-i18n="menuCurrency"></label><select id="curSel"></select></div>
+      <p class="set-note" data-i18n="curNote"></p>
+    </section>
+
+    <section class="card">
+      <h2 class="sec" data-i18n="setData"></h2>
+      <div class="set-list">
+        <button type="button" class="set-item" data-act="export">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></svg>
+          <span data-i18n="menuExport"></span></button>
+        <button type="button" class="set-item" data-act="import">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 19.5h14"/></svg>
+          <span data-i18n="menuImport"></span></button>
+        <button type="button" class="set-item" data-act="csv">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4.5" width="16" height="15" rx="2.5"/><path d="M4 9.5h16M4 14.5h16M10 9.5v10"/></svg>
+          <span data-i18n="menuCsv"></span></button>
+        <button type="button" class="set-item" data-act="ics">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/></svg>
+          <span data-i18n="menuIcs"></span></button>
+        <button type="button" class="set-item" data-act="sample">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>
+          <span data-i18n="menuSample"></span></button>
+        <button type="button" class="set-item danger" data-act="clear">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10.5 11v5.5M13.5 11v5.5"/></svg>
+          <span data-i18n="menuClear"></span></button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 class="sec" data-i18n="setAbout"></h2>
+      <div class="set-list">
+        <a class="set-item" id="privacyLink" href="privacy.html">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 5 6.5v5c0 4.3 3 7.6 7 9 4-1.4 7-4.7 7-9v-5z"/><path d="m9 12 2.2 2.2L15.5 10"/></svg>
+          <span data-i18n="menuPrivacy"></span>
+          <svg class="ico chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></a>
+      </div>
+      <div class="set-row"><span data-i18n="setVersion"></span><span class="muted num" id="verText"></span></div>
+      <div class="set-foot">
+        <p data-i18n="foot1"></p>
+        <p data-i18n-html="foot2"></p>
+        <p data-i18n="foot3"></p>
+      </div>
+    </section>
+  </div>
+</main>
+
+<!-- 追加ボタン（ホームと予定で表示） -->
+<button type="button" class="fab" id="fab" aria-expanded="false" aria-controls="fabMenu" data-i18n-aria="add" hidden>
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+</button>
+<div class="fab-menu" id="fabMenu" hidden>
+  <button type="button" data-act="quick">
+    <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><path d="M16.5 13.5v6M13.5 16.5h6"/></svg>
+    <span data-i18n="quickAdd"></span></button>
+  <button type="button" data-act="add">
+    <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/></svg>
+    <span data-i18n="emptyAdd"></span></button>
+</div>
+
+<!-- 下部のタブ -->
+<nav class="tabbar" data-i18n-aria="tabsLabel">
+  <a href="#home" data-tab="home">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.5 12 3.5l8.5 7V19a1.5 1.5 0 0 1-1.5 1.5h-4.5v-6h-5v6H5A1.5 1.5 0 0 1 3.5 19z"/></svg>
+    <span data-i18n="tabHome"></span></a>
+  <a href="#stats" data-tab="stats">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a8.5 8.5 0 1 0 9 9h-9z"/><path d="M14 3.2A8.5 8.5 0 0 1 20.8 10H14z"/></svg>
+    <span data-i18n="tabStats"></span></a>
+  <a href="#schedule" data-tab="schedule">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
+    <span data-i18n="tabSchedule"></span></a>
+  <a href="#settings" data-tab="settings">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
+    <span data-i18n="tabSettings"></span></a>
+</nav>
+
+<input type="file" id="importFile" accept="application/json,.json" hidden>
 
 <!-- 追加・編集フォーム -->
 <div class="modal-bg" id="modalBg">
-  <form class="modal panel" id="form" autocomplete="off">
+  <form class="modal" id="form" autocomplete="off" role="dialog" aria-modal="true" aria-labelledby="formTitle">
     <div class="modal-head">
       <h2 id="formTitle"></h2>
-      <button type="button" class="btn icon ghost" data-close data-i18n-aria="close">✕</button>
+      <button type="button" class="btn icon ghost" data-close data-i18n-aria="close"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
 
     <label class="field">
@@ -133,16 +195,16 @@
 
 <!-- まとめて登録（中身は app.js の renderQuick で描画） -->
 <div class="modal-bg" id="quickBg">
-  <div class="modal panel quick" role="dialog" aria-modal="true" aria-labelledby="quickTitle">
+  <div class="modal quick" role="dialog" aria-modal="true" aria-labelledby="quickTitle">
     <div class="modal-head">
       <h2 id="quickTitle" data-i18n="quickTitle"></h2>
-      <button type="button" class="btn icon ghost" data-close data-i18n-aria="close">✕</button>
+      <button type="button" class="btn icon ghost" data-close data-i18n-aria="close"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
     <div id="quickBody"></div>
   </div>
 </div>
 
-<div class="toast" id="toast" hidden></div>
+<div class="toast" id="toast" role="status" hidden></div>
 
 <script src="i18n.js"></script>
 <script src="usage.js"></script>

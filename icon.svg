@@ -1,17 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#1a2c45"/>
-      <stop offset="1" stop-color="#0b1422"/>
-    </linearGradient>
-    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#e2c996"/>
-      <stop offset="1" stop-color="#b08a4f"/>
-    </linearGradient>
-  </defs>
-  <rect width="64" height="64" rx="12" fill="url(#bg)"/>
-  <rect x="7.5" y="7.5" width="49" height="49" rx="7" fill="none" stroke="url(#gold)" stroke-width="1" opacity=".7"/>
-  <!-- ひし形のエンブレム -->
-  <path d="M32 16 L46 32 L32 48 L18 32 Z" fill="none" stroke="url(#gold)" stroke-width="2"/>
-  <path d="M32 24 L39 32 L32 40 L25 32 Z" fill="url(#gold)"/>
+  <!-- 青の角丸四角に、白いカード（契約の一覧）とチェックの記号 -->
+  <rect width="64" height="64" rx="14" fill="#2f6fed"/>
+  <rect x="15" y="17" width="34" height="30" rx="7" fill="none" stroke="#fff" stroke-width="4"/>
+  <path d="M15 27h34" stroke="#fff" stroke-width="4"/>
+  <path d="M24 37.5l4.5 4 8.5-8.5" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

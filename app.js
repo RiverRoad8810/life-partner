@@ -32,13 +32,13 @@ function t(key, p = {}) {
 }
 
 // ================================================================ 定数
-// 落ち着いた色（紺・青灰・緑灰・砂色系）。明るい背景でも暗い背景でも白文字が読める濃さ
-// 宝石のように深く落ち着いた色（濃紺・紫水晶・深緑・ボルドー・ブロンズなど）。白文字が読める濃さ
+// 鮮やかで見分けやすい10色。白文字との対比はすべて 3.9:1 以上（頭文字は太字・大きめなので 3:1 以上で読める）、
+// ダークモードのカード（#182029）に対しても 3:1 以上
 const CATS = [
-  { id: 'video', color: '#1d3557' }, { id: 'music', color: '#4f4470' }, { id: 'telecom', color: '#2b5866' },
-  { id: 'cloud', color: '#2f5f51' }, { id: 'ai', color: '#454c58' }, { id: 'game', color: '#7d5f30' },
-  { id: 'news', color: '#6b4f3d' }, { id: 'health', color: '#4c6438' }, { id: 'insurance', color: '#6e2f3e' },
-  { id: 'life', color: '#6a665d' },
+  { id: 'video', color: '#dc3e42' }, { id: 'music', color: '#8e4ec6' }, { id: 'telecom', color: '#0b7bd8' },
+  { id: 'cloud', color: '#0f8a7c' }, { id: 'ai', color: '#6e56cf' }, { id: 'game', color: '#d9580d' },
+  { id: 'news', color: '#9a6c47' }, { id: 'health', color: '#3b8d4a' }, { id: 'insurance', color: '#c62f8c' },
+  { id: 'life', color: '#76797e' },
 ];
 const CAT = Object.fromEntries(CATS.map(c => [c.id, c]));
 const catName = id => t('cat_' + id);
@@ -256,6 +256,7 @@ function stats() {
 }
 
 // ================================================================ 画面の固定文言
+const APP_VERSION = '0.6 beta';
 function applyStaticText() {
   document.documentElement.lang = lang;
   document.title = t('appName');
@@ -265,7 +266,8 @@ function applyStaticText() {
   document.querySelectorAll('[data-i18n-html]').forEach(el => (el.innerHTML = t(el.dataset.i18nHtml)));
   document.querySelectorAll('[data-i18n-ph]').forEach(el => (el.placeholder = t(el.dataset.i18nPh)));
   document.querySelectorAll('[data-i18n-aria]').forEach(el => el.setAttribute('aria-label', t(el.dataset.i18nAria)));
-  ['privacyLink', 'privacyLink2'].forEach(id => ($(id).href = `privacy.html?lang=${lang}`));
+  $('privacyLink').href = `privacy.html?lang=${lang}`;
+  $('verText').textContent = APP_VERSION;
   $('langSel').innerHTML = Object.entries(LANGS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
   $('langSel').value = lang;
   const curName = c => { try { return new Intl.DisplayNames([locale()], { type: 'currency' }).of(c); } catch { return c; } };
@@ -274,6 +276,7 @@ function applyStaticText() {
   $('curLabel').textContent = `(${currency})`;
   $('catSelect').innerHTML = CATS.map(c => `<option value="${c.id}">${esc(catName(c.id))}</option>`).join('');
   $('presets').innerHTML = PRESETS.map(p => `<option value="${esc(presetName(p))}">`).join('');
+  applyTabChrome();
 }
 
 // ホーム画面に追加したときのアプリ名も、今の言語にする
@@ -283,7 +286,7 @@ function applyManifest() {
   const base = new URL('./', location.href).href;
   const m = {
     name: t('appName'), short_name: t('appName'), description: t('emptyText'), lang,
-    start_url: base, scope: base, display: 'standalone', background_color: '#f5f2ec', theme_color: '#0e1a2b',
+    start_url: base, scope: base, display: 'standalone', background_color: '#f3f6fa', theme_color: '#f3f6fa',
     icons: [{ src: base + 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
   };
   if (manifestUrl) URL.revokeObjectURL(manifestUrl);
@@ -291,75 +294,138 @@ function applyManifest() {
   document.querySelector('link[rel=manifest]').href = manifestUrl;
 }
 
+// ================================================================ タブ（location.hash で切り替え。戻るボタンで前のタブへ）
+const TABS = ['home', 'stats', 'schedule', 'settings'];
+const TAB_KEY = { home: 'tabHome', stats: 'tabStats', schedule: 'tabSchedule', settings: 'tabSettings' };
+const hashTab = () => location.hash.slice(1);
+let tab = TABS.includes(hashTab()) ? hashTab() : 'home';
+// 未知のハッシュ（または無し）は #home にそろえる。履歴は増やさない
+if (hashTab() !== tab) history.replaceState(null, '', '#' + tab);
+
+function applyTabChrome() {
+  TABS.forEach(k => ($('view-' + k).hidden = k !== tab));
+  document.querySelectorAll('.tabbar [data-tab]').forEach(a => {
+    if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
+  $('pageTitle').textContent = tab === 'home' ? t('appName') : t(TAB_KEY[tab]);
+  $('fab').hidden = !(tab === 'home' || tab === 'schedule');
+  closeFab();
+}
+window.addEventListener('hashchange', () => {
+  // 戻る操作でタブが変わったら、開いている入力画面も閉じる
+  closeForm(); closeQuick();
+  const next = TABS.includes(hashTab()) ? hashTab() : 'home';
+  if (hashTab() !== next) history.replaceState(null, '', '#' + next);
+  if (next === tab) return;
+  tab = next;
+  applyTabChrome();
+  render();
+  window.scrollTo(0, 0);
+});
+
+// ---------------- 追加ボタン（まとめて登録 / 1件ずつ登録 の小さなメニュー）
+function closeFab() {
+  if ($('fabMenu').hidden) return;
+  $('fabMenu').hidden = true;
+  $('fab').setAttribute('aria-expanded', 'false');
+}
+$('fab').addEventListener('click', e => {
+  e.stopPropagation();
+  const open = $('fabMenu').hidden;
+  $('fabMenu').hidden = !open;
+  $('fab').setAttribute('aria-expanded', String(open));
+  if (open) $('fabMenu').querySelector('button').focus();
+});
+document.addEventListener('click', e => { if (!e.target.closest('#fabMenu') && !e.target.closest('#fab')) closeFab(); });
+
 // ================================================================ 描画
+// 線のアイコン（絵文字は使わない）
+const ICON = {
+  chev: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg>',
+  check: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
+  wallet: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="6" width="17" height="13" rx="2.5"/><path d="M3.5 10h17M15.5 14.5h2"/></svg>',
+  x: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+};
+const initial = name => esc((Array.from(String(name).trim())[0] || '?').toUpperCase());
+const avatar = (s, cls = '') => `<span class="avatar ${cls}" style="background:${CAT[s.category]?.color}" aria-hidden="true">${initial(s.name)}</span>`;
+
 let permState = { granted: false, checked: false };
 function render() {
   $('storageWarn').hidden = storageOK;
-  if (!items.length) return renderEmpty();
+  if (tab === 'settings') return;
+  const el = $('view-' + tab);
+  if (!items.length) {
+    el.innerHTML = tab === 'home' ? emptyHtml() : `
+      <section class="card empty mini">
+        <div class="empty-ill">${ICON.wallet}</div>
+        <h2>${t('noItems')}</h2>
+        <p>${t('noItemsText')}</p>
+        <a class="btn primary" href="#home">${t('goHome')}</a>
+      </section>`;
+    return;
+  }
   const st = stats();
-  $('main').innerHTML = `
-    ${permBannerHtml()}
-    ${summaryHtml(st)}
-    ${alertsHtml()}
-    <div class="row two">
-      <section class="panel card">
-        <h2 class="sec">${t('secTreemap')} <small>${t('secTreemapSub')}</small></h2>
-        <div class="treemap" id="treemap"></div>
-        <div class="legend" id="legend"></div>
+  if (tab === 'home') {
+    const al = alertsList();
+    el.innerHTML = `
+      ${permBannerHtml()}
+      ${summaryHtml(st)}
+      ${al.length ? `<section class="card">
+        <div class="sec-row"><h2 class="sec">${t('secAlerts')} <small>${t('listCount', { n: al.length })}</small></h2>
+          <a class="link" href="#schedule">${t('seeAll')}${ICON.chev}</a></div>
+        ${alertsHtml(al.slice(0, 3), true)}
+      </section>` : ''}
+      <section class="card">
+        <h2 class="sec">${t('secList')} <small>${t('listCount', { n: items.length })}</small></h2>
+        <div class="chips sort" role="group" aria-label="${esc(t('sortLabel'))}">
+          ${['monthly', 'next', 'usage', 'category'].map(k => `<button type="button" class="chip" data-sort="${k}" aria-pressed="${sortKey === k}">${t('sort' + k[0].toUpperCase() + k.slice(1))}</button>`).join('')}
+        </div>
+        ${listHtml()}
+      </section>`;
+  } else if (tab === 'stats') {
+    el.innerHTML = `
+      <section class="card">
+        <h2 class="sec">${t('secCat')} <small>${t('secCatSub')}</small></h2>
+        ${donutHtml()}
       </section>
-      <section class="panel card">
-        <h2 class="sec">${t('secNext')} <small>${t('secNextSub')}</small></h2>
-        ${upcomingHtml()}
-      </section>
-    </div>
-    <div class="row half">
-      <section class="panel card bars">
+      <section class="card bars">
         <h2 class="sec">${t('secBars')} <small>${t('secBarsSub')}</small></h2>
         <div id="bars"></div>
       </section>
-      <section class="panel card">
-        <h2 class="sec">${t('secReview')}</h2>
+      <section class="card">
+        <h2 class="sec">${t('secReview')}${st.saveYear ? ` <small>${t('sumSave')} ${money(st.saveYear)} · ${t('sumSaveSub', { n: st.rarely.length })}</small>` : ''}</h2>
         ${reviewHtml(st)}
       </section>
-    </div>
-    <div class="row half">
-      <section class="panel card">
-        <h2 class="sec">${t('secCat')}</h2>
-        ${catHtml()}
-      </section>
-      <section class="panel card">
+      <section class="card">
         <h2 class="sec">${t('secInsight')}</h2>
         ${insightHtml(st)}
+      </section>`;
+    drawBars();
+  } else if (tab === 'schedule') {
+    const al = alertsList();
+    el.innerHTML = `
+      <section class="card">
+        <h2 class="sec">${t('secAlerts')}${al.length ? ` <small>${t('listCount', { n: al.length })}</small>` : ''}</h2>
+        ${al.length ? alertsHtml(al) : `<p class="muted" style="margin:0">${t('alertsNone')}</p>`}
       </section>
-    </div>
-    <section class="panel card">
-      <div class="list-head">
-        <h2 class="sec" style="margin:0">${t('secList')} <small>${t('listCount', { n: items.length })}</small></h2>
-        <div class="spacer"></div>
-        <select id="sortSel" aria-label="${esc(t('sortLabel'))}">
-          <option value="monthly">${t('sortMonthly')}</option>
-          <option value="next">${t('sortNext')}</option>
-          <option value="usage">${t('sortUsage')}</option>
-          <option value="category">${t('sortCategory')}</option>
-        </select>
-      </div>
-      ${listHtml()}
-    </section>`;
-  $('sortSel').value = sortKey;
-  drawTreemap();
-  drawBars();
+      <section class="card">
+        <h2 class="sec">${t('secNext')} <small>${t('secNextSub')}</small></h2>
+        ${upcomingHtml()}
+      </section>`;
+  }
 }
 
-function renderEmpty() {
-  $('main').innerHTML = `
-    <section class="panel empty">
-      <h1>${t('emptyTitle')}</h1>
+function emptyHtml() {
+  return `${permBannerHtml()}
+    <section class="card empty">
+      <div class="empty-ill">${ICON.wallet}</div>
+      <h2>${t('emptyTitle')}</h2>
       <p>${t('emptyText')}</p>
-      <ul class="checks"><li>${t('feat1')}</li><li>${t('feat2')}</li><li>${t('feat3')}</li></ul>
+      <ul class="checks"><li>${ICON.check}<span>${t('feat1')}</span></li><li>${ICON.check}<span>${t('feat2')}</span></li><li>${ICON.check}<span>${t('feat3')}</span></li></ul>
       <div class="btns">
         <button class="btn primary" data-act="quick">${t('quickAdd')}</button>
         <button class="btn" data-act="add">${t('emptyAdd')}</button>
-        <button class="btn" data-act="sample">${t('emptySample')}</button>
+        <button class="btn ghost" data-act="sample">${t('emptySample')}</button>
       </div>
     </section>`;
 }
@@ -368,28 +434,26 @@ function permBannerHtml() {
   if (!Usage.available || !permState.checked || permState.granted || !items.some(s => s.pkg)) return '';
   const later = +pref.get('permLater') || 0;
   if (Date.now() - later < 7 * 86400000) return '';
-  return `<div class="perm panel"><div class="perm-body"><b>${t('permTitle')}</b><p>${t('permText')}</p>
-    <div class="perm-btns"><button class="btn primary" data-act="perm">${t('permBtn')}</button><button class="btn" data-act="permLater">${t('permLater')}</button></div></div></div>`;
+  return `<section class="card perm"><b>${t('permTitle')}</b><p>${t('permText')}</p>
+    <div class="perm-btns"><button class="btn primary" data-act="perm">${t('permBtn')}</button><button class="btn" data-act="permLater">${t('permLater')}</button></div></section>`;
 }
 
-// 残高表示のような、1枚にまとめた集計
+// 合計カード（月額換算を大きく、その下に年額・1日あたり・件数）
 function summaryHtml(st) {
-  return `<section class="panel balance">
-    <div class="bal-main">
-      <div class="bal-label">${t('sumMonthly')}</div>
-      <div class="bal-amount num">${money(st.monthly)}</div>
-      <div class="bal-note">${t('sumCount', { n: st.count })}</div>
-    </div>
-    <dl class="bal-sub">
+  return `<section class="card total">
+    <div class="total-label">${t('sumMonthlyEq')}</div>
+    <div class="total-amount num">${money(st.monthly)}</div>
+    <dl class="total-sub">
       <div><dt>${t('sumYearly')}</dt><dd class="num">${money(st.yearly)}</dd></div>
       <div><dt>${t('sumPerDay')}</dt><dd class="num">${money(st.yearly / 365)}</dd></div>
-      <div><dt>${t('sumSave')}</dt><dd class="num ${st.saveYear ? 'pos' : ''}">${money(st.saveYear)}</dd><small>${t('sumSaveSub', { n: st.rarely.length })}</small></div>
-      <div><dt>${t('sumCancel')}</dt><dd class="num">${t('sumCancelVal', { n: st.cancelling.length })}</dd>${st.cancelling.length ? `<small>${t('sumCancelSub', { a: money(st.cancellingMonthly) })}</small>` : ''}</div>
+      <div><dt>${t('sumContracts')}</dt><dd class="num">${t('listCount', { n: st.count })}</dd></div>
     </dl>
+    ${st.cancelling.length ? `<p class="total-note">${t('sumCancel')}: ${t('sumCancelVal', { n: st.cancelling.length })} · ${t('sumCancelSub', { a: money(st.cancellingMonthly) })}</p>` : ''}
   </section>`;
 }
 
-function alertsHtml() {
+// 要確認の一覧（近い順）
+function alertsList() {
   const tdy = today();
   const list = [];
   for (const s of items) {
@@ -406,41 +470,54 @@ function alertsHtml() {
     else if (s.usage === 'rarely' && d <= 10) list.push({ s, d, kind: 'review', tag: t('tagRarely'), text: t('alRarely', p) });
     else if ((s.cycle === 'year' || (s.cycle === 'custom' && s.cycleMonths >= 3)) && d <= 14) list.push({ s, d, kind: 'renew', tag: t('tagYearly'), text: t('alYearly', p) });
   }
-  list.sort((a, b) => a.d - b.d);
-  return list.length ? `<section class="panel alerts">${list.map(a => `
-    <div class="alert" data-id="${esc(a.s.id)}">
+  return list.sort((a, b) => a.d - b.d);
+}
+function alertsHtml(list, compact = false) {
+  return `<div class="alert-list ${compact ? 'compact' : ''}">${list.map(a => `
+    <div class="alert" data-id="${esc(a.s.id)}" tabindex="0">
       <span class="atag ${a.kind}">${a.tag}</span>
       <span class="msg"><b>${esc(a.s.name)}</b> ${a.text}</span>
       <span class="when ${a.d <= 3 ? 'soon' : ''}">${a.when || daysLabel(a.d)}</span>
-    </div>`).join('')}</section>` : '';
+    </div>`).join('')}</div>`;
 }
 
+// 今後30日の支払い（日付ごとにまとめる）
 function upcomingHtml() {
   const tdy = today(), end = new Date(tdy); end.setDate(end.getDate() + 30);
   const pays = items.flatMap(s => paymentsBetween(s, tdy, end).map(d => ({ s, d }))).sort((a, b) => a.d - b.d);
-  if (!pays.length) return `<p class="muted">${t('nextNone')}</p>`;
+  if (!pays.length) return `<p class="muted" style="margin:0">${t('nextNone')}</p>`;
   const total = pays.reduce((a, p) => a + (+p.s.amount || 0), 0);
-  return `<p class="muted sumline">${t('nextTotal', { a: money(total), n: pays.length })}</p>
-  <ul class="upcoming">${pays.map(({ s, d }) => {
-    const n = daysBetween(tdy, d);
-    return `<li data-id="${esc(s.id)}">
-      <div class="date-box"><b>${fmtMDshort(d)}</b><small>${fmtWeekday(d)}</small></div>
-      <div class="nm"><div><span class="dot" style="background:${CAT[s.category]?.color}"></span> ${esc(s.name)}</div>
-        <small>${cycleText(s)}${s.status === 'trial' ? ' · ' + t('trialToPaid') : ''}${s.payment ? ' · ' + esc(s.payment) : ''}</small></div>
-      <div style="text-align:right"><div class="num" style="font-weight:700">${money(s.amount)}</div><span class="days ${n <= 3 ? 'soon' : ''}">${daysLabel(n)}</span></div>
-    </li>`;
-  }).join('')}</ul>`;
+  const groups = [];
+  for (const p of pays) {
+    const last = groups[groups.length - 1];
+    if (last && last.d.getTime() === p.d.getTime()) last.list.push(p.s); else groups.push({ d: p.d, list: [p.s] });
+  }
+  return `<p class="sumline">${t('nextTotal', { a: money(total), n: pays.length })}</p>
+    ${groups.map(g => {
+      const n = daysBetween(tdy, g.d);
+      return `<div class="day-group">
+        <h3 class="day-head"><span>${esc(fmtMD(g.d))}</span><span class="days ${n <= 3 ? 'soon' : ''}">${daysLabel(n)}</span>
+          ${g.list.length > 1 ? `<span class="day-sum num">${money(g.list.reduce((a, s) => a + (+s.amount || 0), 0))}</span>` : ''}</h3>
+        <ul class="pay-list">${g.list.map(s => `<li data-id="${esc(s.id)}" tabindex="0">
+          ${avatar(s, 'sm')}
+          <div class="nm"><b>${esc(s.name)}</b>
+            <small>${esc(catName(s.category))} · ${cycleText(s)}${s.status === 'trial' ? ' · ' + t('trialToPaid') : ''}${s.payment ? ' · ' + esc(s.payment) : ''}</small></div>
+          <span class="amt num">${money(s.amount)}</span>
+        </li>`).join('')}</ul>
+      </div>`;
+    }).join('')}`;
 }
 
 function reviewHtml(st) {
   const list = [...st.rarely, ...st.sometimes].sort((a, b) =>
     (a.usage === 'rarely' ? 0 : 1) - (b.usage === 'rarely' ? 0 : 1) || monthly(b) - monthly(a));
-  if (!list.length) return `<p class="muted">${t('reviewNone')}</p>`;
+  if (!list.length) return `<p class="muted" style="margin:0">${t('reviewNone')}</p>`;
   return `<ul class="review">${list.map(s => `
-    <li data-id="${esc(s.id)}">
+    <li data-id="${esc(s.id)}" tabindex="0">
+      ${avatar(s, 'sm')}
       <div class="nm"><div>${esc(s.name)} <span class="usage ${s.usage}">${t(USAGE_KEY[s.usage])}</span></div>
         <small>${priceText(s)}</small>${usageInfoHtml(s)}</div>
-      <div style="text-align:right"><div class="save-amt num">${t('perYearAmt', { a: money(monthly(s) * 12) })}</div>
+      <div class="r"><div class="save-amt num">${t('perYearAmt', { a: money(monthly(s) * 12) })}</div>
         <button class="btn sm" data-cancel="${esc(s.id)}">${t('markCancel')}</button></div>
     </li>`).join('')}</ul>`;
 }
@@ -450,14 +527,32 @@ function catTotals() {
   items.filter(isActive).forEach(s => (m[s.category] = (m[s.category] || 0) + monthly(s)));
   return CATS.filter(c => m[c.id]).map(c => ({ ...c, v: m[c.id] })).sort((a, b) => b.v - a.v);
 }
-function catHtml() {
+// カテゴリ別のドーナツグラフ（月額換算）と凡例
+function donutHtml() {
   const cats = catTotals();
-  const total = cats.reduce((a, c) => a + c.v, 0) || 1;
-  if (!cats.length) return `<p class="muted">${t('treemapNone')}</p>`;
-  return `<div class="catbars">${cats.map(c => `
-    <div class="catbar"><div class="top"><span><span class="dot" style="background:${c.color}"></span> ${esc(catName(c.id))}</span>
-      <span class="num"><b>${money(c.v)}</b>${t('perMonth')} <span class="muted">${pct(c.v / total)}</span></span></div>
-      <div class="track"><i style="width:${c.v / total * 100}%;background:${c.color}"></i></div></div>`).join('')}</div>`;
+  const total = cats.reduce((a, c) => a + c.v, 0);
+  if (!total) return `<p class="muted" style="margin:0">${t('treemapNone')}</p>`;
+  const R = 70, SW = 26, C = 2 * Math.PI * R;
+  const gap = cats.length > 1 ? 2 : 0; // 区切りのすき間
+  let off = 0;
+  const arcs = cats.map(c => {
+    const len = (c.v / total) * C;
+    const seg = `<circle cx="100" cy="100" r="${R}" fill="none" stroke="${c.color}" stroke-width="${SW}"
+      stroke-dasharray="${Math.max(0.01, len - gap)} ${C}" stroke-dashoffset="${-off}"><title>${esc(catName(c.id))} ${money(c.v)}${t('perMonth')} (${pct(c.v / total)})</title></circle>`;
+    off += len;
+    return seg;
+  }).join('');
+  return `<div class="donut-wrap">
+      <svg viewBox="0 0 200 200" role="img" aria-label="${esc(t('secCat'))}">
+        <circle cx="100" cy="100" r="${R}" fill="none" style="stroke:var(--card-2)" stroke-width="${SW}"/>
+        <g transform="rotate(-90 100 100)">${arcs}</g>
+      </svg>
+      <div class="donut-center"><small>${t('donutLabel')}</small><b class="num">${money(total)}</b></div>
+    </div>
+    <ul class="legend-list">${cats.map(c => `
+      <li><span class="dot" style="background:${c.color}"></span><span class="lg-name">${esc(catName(c.id))}</span>
+        <span class="lg-amt num">${money(c.v)}<small class="muted">${t('perMonth')}</small></span><span class="lg-pct num">${pct(c.v / total)}</span></li>`).join('')}
+    </ul>`;
 }
 
 function insightHtml(st) {
@@ -475,7 +570,7 @@ function insightHtml(st) {
   const unused = items.filter(s => { const l = lastUsedMs(s); return isActive(s) && l != null && Date.now() - l > 30 * 86400000; });
   if (unused.length) tips.push(t('insUnused', { names: listJoin(unused.map(s => esc(s.name))) }));
   if (st.saveYear > 0) tips.push(t('insTenYears', { a: money(st.saveYear * 10) }));
-  return tips.length ? `<ul class="notes">${tips.map(x => `<li>${x}</li>`).join('')}</ul>` : `<p class="muted">${t('insNone')}</p>`;
+  return tips.length ? `<ul class="notes">${tips.map(x => `<li>${x}</li>`).join('')}</ul>` : `<p class="muted" style="margin:0">${t('insNone')}</p>`;
 }
 
 // 使用状況の補足表示（自動判定 or 「使った」の記録）
@@ -495,78 +590,38 @@ function listHtml() {
     usage: (a, b) => usageRank[a.usage] - usageRank[b.usage] || monthly(b) - monthly(a),
     category: (a, b) => CATS.indexOf(CAT[a.category]) - CATS.indexOf(CAT[b.category]) || monthly(b) - monthly(a),
   }[sortKey] || ((a, b) => monthly(b) - monthly(a));
-  const tdy = today();
-  return `<div class="items-head item" style="cursor:default"><span>${t('colService')}</span><span class="r">${t('colAmount')}</span><span class="r">${t('colMonthly')}</span><span class="r">${t('colNext')}</span><span></span></div>
-  <div class="items">${[...items].sort(by).map(s => {
+  return `<div class="items">${[...items].sort(by).map(s => {
     const next = nextPayment(s);
     const url = safeUrl(s.url);
     const autoLinked = s.pkg && s.auto && s.auto.checked;
-    return `<div class="item ${isActive(s) ? '' : 'cancelled'}" data-id="${esc(s.id)}">
-      <div class="nm"><span class="dot" style="background:${CAT[s.category]?.color};width:10px;height:10px"></span>
-        <div><b>${esc(s.name)}</b><small>${esc(catName(s.category))} · <span class="usage ${s.usage}">${t(USAGE_KEY[s.usage])}</span>
-          ${s.status !== 'active' ? `<span class="status ${s.status}">${t(STATUS_KEY[s.status])}</span>` : ''}
-          ${url ? ` · <a href="${esc(url)}" target="_blank" rel="noopener noreferrer" data-link>${t('manage')}</a>` : ''}</small>
-          ${usageInfoHtml(s)}</div></div>
-      <div class="r"><b class="num">${money(s.amount)}</b><span class="k">${cycleText(s)}</span></div>
-      <div class="r hide-sm"><span class="num">${money(monthly(s))}</span><span class="k">${t('perMonth')}</span></div>
-      <div class="r hide-sm">${next ? `<span class="num">${fmtMD(next)}</span><span class="k">${daysLabel(daysBetween(tdy, next))}</span>` : '<span class="muted">—</span>'}</div>
-      <div class="r">${isActive(s) && !autoLinked ? `<button class="btn sm used" data-used="${esc(s.id)}">${t('usedBtn')}</button>` : '<span class="muted">›</span>'}</div>
+    const meta = [esc(catName(s.category)), cycleText(s)];
+    if (next) meta.push(t('nextOn', { date: esc(fmtMDshort(next)) }));
+    const badges = [
+      s.status !== 'active' ? `<span class="badge ${s.status}">${t(STATUS_KEY[s.status])}</span>` : '',
+      s.usage === 'rarely' ? `<span class="badge rarely">${t('uRarely')}</span>` : '',
+      url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" data-link>${t('manage')}</a>` : '',
+    ].join('');
+    return `<div class="item ${isActive(s) ? '' : 'cancelled'}" data-id="${esc(s.id)}" tabindex="0">
+      ${avatar(s)}
+      <div class="item-main">
+        <b class="item-name">${esc(s.name)}</b>
+        <small class="item-meta">${meta.join(' · ')}</small>
+        <div class="badges">${badges}</div>
+        ${usageInfoHtml(s)}
+      </div>
+      <div class="item-amt">
+        <b class="num">${money(s.amount)}</b>
+        ${s.cycle !== 'month' ? `<small class="num">${t('monthlyEq', { a: money(monthly(s)) })}</small>` : ''}
+        ${isActive(s) && !autoLinked ? `<button class="btn sm used" data-used="${esc(s.id)}">${t('usedBtn')}</button>` : ''}
+      </div>
     </div>`;
   }).join('')}</div>`;
 }
 
-// ---------------- ツリーマップ（面積の比を保ったまま正方形に近く分割）
-function squarify(list, x, y, w, h) {
-  const out = [];
-  const total = list.reduce((a, i) => a + i.v, 0);
-  if (!total) return out;
-  let rest = list.map(i => ({ ...i, a: (i.v * w * h) / total }));
-  while (rest.length) {
-    const side = Math.min(w, h);
-    let row = [], best = Infinity;
-    for (const it of rest) {
-      const test = [...row, it], s = test.reduce((a, i) => a + i.a, 0);
-      const worst = Math.max(...test.map(i => Math.max((side * side * i.a) / (s * s), (s * s) / (side * side * i.a))));
-      if (worst > best) break;
-      best = worst; row = test;
-    }
-    const s = row.reduce((a, i) => a + i.a, 0), thick = s / side;
-    let off = 0;
-    for (const it of row) {
-      const len = it.a / thick;
-      out.push(w >= h ? { ...it, x, y: y + off, w: thick, h: len } : { ...it, x: x + off, y, w: len, h: thick });
-      off += len;
-    }
-    if (w >= h) { x += thick; w -= thick; } else { y += thick; h -= thick; }
-    rest = rest.slice(row.length);
-  }
-  return out;
-}
-function drawTreemap() {
-  const el = $('treemap');
-  if (!el) return;
-  const act = items.filter(isActive).map(s => ({ s, v: monthly(s) })).filter(i => i.v > 0)
-    .sort((a, b) => (CATS.indexOf(CAT[a.s.category]) - CATS.indexOf(CAT[b.s.category])) || b.v - a.v);
-  const W = el.clientWidth, H = el.clientHeight;
-  const total = act.reduce((a, i) => a + i.v, 0);
-  el.innerHTML = squarify(act, 0, 0, W, H).map(({ s, v, x, y, w, h }) => {
-    const small = w < 90 || h < 56;
-    return `<div class="tile ${s.usage === 'rarely' ? 'rarely' : ''} ${small ? 'small' : ''}" data-id="${esc(s.id)}"
-      style="left:${x + 2}px;top:${y + 2}px;width:${Math.max(0, w - 4)}px;height:${Math.max(0, h - 4)}px;background:${CAT[s.category]?.color}"
-      title="${esc(s.name)} ${money(v)}${t('perMonth')}">
-      ${h >= 26 && w >= 34 ? `<div class="tn">${esc(s.name)}</div>` : ''}
-      ${h > 40 ? `<div class="ta num">${money(v)}</div>` : ''}
-      ${small ? '' : `<div class="ts">${pct(v / total)} · ${t(USAGE_KEY[s.usage])}</div>`}
-      ${s.usage === 'rarely' && w > 70 && h > 44 ? `<span class="tag">${t('tileReview')}</span>` : ''}
-    </div>`;
-  }).join('') || `<p class="muted">${t('treemapNone')}</p>`;
-  const used = [...new Set(act.map(i => i.s.category))];
-  $('legend').innerHTML = used.map(c => `<span><i style="background:${CAT[c].color}"></i>${esc(catName(c))}</span>`).join('')
-    + (act.some(i => i.s.usage === 'rarely') ? `<span>${t('legendRarely')}</span>` : '');
-}
-
 // ---------------- 12ヶ月の支払い予定（カテゴリ別の積み上げ棒グラフ）
 function drawBars() {
+  const el = $('bars');
+  if (!el) return;
   const tdy = today();
   const months = Array.from({ length: 12 }, (_, i) => new Date(tdy.getFullYear(), tdy.getMonth() + i, 1));
   const data = months.map(m => {
@@ -577,27 +632,28 @@ function drawBars() {
   });
   const max = Math.max(...data.map(d => d.total), 1);
   const peak = data.reduce((a, d) => (d.total > a.total ? d : a), data[0]);
-  const W = 520, H = 220, L = 4, R = 4, T = 22, B = 24;
+  const W = 400, H = 210, L = 2, R = 2, T = 22, B = 24;
   const bw = (W - L - R) / 12;
   const css = getComputedStyle(document.documentElement);
-  const muted = css.getPropertyValue('--muted'), warn = css.getPropertyValue('--gold-ink');
-  $('bars').innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t('secBars'))}">
+  const muted = css.getPropertyValue('--muted').trim(), accent = css.getPropertyValue('--accent').trim();
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t('secBars'))}">
     ${data.map((d, i) => {
       let y = H - B;
-      const x = L + i * bw + bw * 0.18, w = bw * 0.64;
-      const segs = CATS.filter(c => d.byCat[c.id]).map(c => {
+      const x = L + i * bw + bw * 0.2, w = bw * 0.6;
+      const segs = CATS.filter(c => d.byCat[c.id]).map((c, j, arr) => {
         const h = (d.byCat[c.id] / max) * (H - T - B);
         y -= h;
-        return `<rect x="${x}" y="${y}" width="${w}" height="${Math.max(0, h - 1)}" fill="${c.color}"><title>${esc(fmtMonth(d.m))} ${esc(catName(c.id))} ${money(d.byCat[c.id])}</title></rect>`;
+        const top = j === arr.length - 1; // 一番上だけ角を丸める
+        return `<rect x="${x}" y="${y}" width="${w}" height="${Math.max(0, h - 1)}" fill="${c.color}" rx="${top ? 4 : 0}"><title>${esc(fmtMonth(d.m))} ${esc(catName(c.id))} ${money(d.byCat[c.id])}</title></rect>`;
       }).join('');
       const isPeak = d === peak && d.total > 0;
       return `${segs}
-        <text x="${x + w / 2}" y="${y - 5}" text-anchor="middle" font-size="10" fill="${isPeak ? warn : muted}" font-weight="${isPeak ? 700 : 400}">${d.total ? moneyShort(d.total) : ''}</text>
-        <text x="${x + w / 2}" y="${H - 8}" text-anchor="middle" font-size="10" fill="${muted}">${esc(fmtMonth(d.m))}</text>
-        ${d.m.getMonth() === 0 && i > 0 ? `<text x="${x + w / 2}" y="${T - 10}" text-anchor="middle" font-size="9.5" fill="${muted}">${d.m.getFullYear()}→</text>` : ''}`;
+        <text x="${x + w / 2}" y="${y - 6}" text-anchor="middle" font-size="11" fill="${isPeak ? accent : muted}" font-weight="${isPeak ? 700 : 400}">${d.total ? moneyShort(d.total) : ''}</text>
+        <text x="${x + w / 2}" y="${H - 8}" text-anchor="middle" font-size="11" fill="${muted}">${esc(fmtMonth(d.m))}</text>
+        ${d.m.getMonth() === 0 && i > 0 ? `<text x="${x + w / 2}" y="${T - 12}" text-anchor="middle" font-size="10" fill="${muted}">${d.m.getFullYear()}</text>` : ''}`;
     }).join('')}
   </svg>
-  <p class="muted sumline">${t('barsPeak', { m: esc(fmtMonth(peak.m)), a: money(peak.total) })}</p>`;
+  <p class="sumline">${t('barsPeak', { m: esc(fmtMonth(peak.m)), a: money(peak.total) })}</p>`;
 }
 
 // ================================================================ フォーム
@@ -801,7 +857,7 @@ function renderQuick() {
       const v = quick.vals[r.key] || {};
       return `<div class="q-row" data-qrow="${esc(r.key)}">
         <div class="q-name"><span class="dot" style="background:${CAT[r.category].color}"></span><b>${esc(r.name)}</b>
-          <button type="button" class="btn icon ghost" data-qdel="${esc(r.key)}" aria-label="${esc(t('quickRemove', { name: r.name }))}">✕</button></div>
+          <button type="button" class="btn icon ghost" data-qdel="${esc(r.key)}" aria-label="${esc(t('quickRemove', { name: r.name }))}">${ICON.x}</button></div>
         <div class="q-fields">
           <label class="q-f"><span>${t('quickAmount')} (${esc(currency)})</span>
             <input name="amount" type="number" inputmode="decimal" min="0" max="1000000000" step="any" value="${esc(v.amount ?? '')}" placeholder="${esc(t('fAmountPh'))}"></label>
@@ -1055,8 +1111,6 @@ function loadSample() {
   toast(t('tSample'));
 }
 
-$('menuBtn').onclick = e => { e.stopPropagation(); $('menu').hidden = !$('menu').hidden; };
-document.addEventListener('click', e => { if (!e.target.closest('#menu') && !e.target.closest('#menuBtn')) $('menu').hidden = true; });
 $('importFile').addEventListener('change', e => { if (e.target.files[0]) importJSON(e.target.files[0]); e.target.value = ''; });
 // 通貨を変える。サンプルは金額も合わせ、自分で入れたデータがあるときは「換算されない」ことを知らせる
 function setCurrency(c) {
@@ -1082,7 +1136,10 @@ $('curSel').addEventListener('change', e => {
   applyStaticText(); render();
 });
 function act(name) {
-  $('menu').hidden = true;
+  // メニューから開いたフォームを閉じたら、追加ボタンにフォーカスを戻す
+  const fromFab = document.activeElement && document.activeElement.closest('#fabMenu');
+  closeFab();
+  if (fromFab) $('fab').focus();
   if (name === 'add') openForm();
   if (name === 'quick') openQuick();
   if (name === 'sample') loadSample();
@@ -1096,7 +1153,6 @@ function act(name) {
 }
 
 // ================================================================ イベント
-$('addBtn').onclick = () => openForm();
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-act]');
   if (a) return act(a.dataset.act);
@@ -1112,18 +1168,24 @@ document.addEventListener('click', e => {
     if (s) { s.lastUsed = fmtISO(today()); saveItems(); render(); toast(t('tUsed', { name: s.name })); }
     return;
   }
+  const so = e.target.closest('[data-sort]');
+  if (so) { sortKey = so.dataset.sort; pref.set('sort', sortKey); render(); $('main').querySelector(`[data-sort="${sortKey}"]`)?.focus(); return; }
   if (e.target.closest('[data-link]')) return;
   const row = e.target.closest('#main [data-id]');
   if (row) openForm(items.find(x => x.id === row.dataset.id));
 });
-document.addEventListener('change', e => {
-  if (e.target.id === 'sortSel') { sortKey = e.target.value; pref.set('sort', sortKey); render(); }
-});
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { closeForm(); closeQuick(); $('menu').hidden = true; }
+  if (e.key === 'Escape') {
+    if (!$('fabMenu').hidden) { closeFab(); $('fab').focus(); return; }
+    closeForm(); closeQuick();
+  }
+  // 一覧の行はキーボード（Enter / Space）でも編集を開ける
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('#main [data-id][tabindex]')) {
+    e.preventDefault();
+    const s = items.find(x => x.id === e.target.dataset.id);
+    if (s) openForm(s);
+  }
 });
-let rt;
-window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(drawTreemap, 150); });
 // 設定画面で許可して戻ってきたとき、アプリを開き直したときに再判定
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshUsage(); });
 
