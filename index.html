@@ -22,6 +22,8 @@
     <div class="menu-row"><span data-i18n="menuCurrency"></span><select id="curSel"></select></div>
     <small class="menu-note" data-i18n="curNote"></small>
     <hr>
+    <button data-act="quick" data-i18n="quickAdd"></button>
+    <hr>
     <button data-act="ics" data-i18n="menuIcs"></button>
     <button data-act="export" data-i18n="menuExport"></button>
     <button data-act="import" data-i18n="menuImport"></button>
@@ -127,6 +129,17 @@
       <button type="submit" class="btn primary" data-i18n="save"></button>
     </div>
   </form>
+</div>
+
+<!-- まとめて登録（中身は app.js の renderQuick で描画） -->
+<div class="modal-bg" id="quickBg">
+  <div class="modal panel quick" role="dialog" aria-modal="true" aria-labelledby="quickTitle">
+    <div class="modal-head">
+      <h2 id="quickTitle" data-i18n="quickTitle"></h2>
+      <button type="button" class="btn icon ghost" data-close data-i18n-aria="close">✕</button>
+    </div>
+    <div id="quickBody"></div>
+  </div>
 </div>
 
 <div class="toast" id="toast" hidden></div>

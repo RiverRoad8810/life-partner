@@ -357,7 +357,8 @@ function renderEmpty() {
       <p>${t('emptyText')}</p>
       <ul class="checks"><li>${t('feat1')}</li><li>${t('feat2')}</li><li>${t('feat3')}</li></ul>
       <div class="btns">
-        <button class="btn primary" data-act="add">${t('emptyAdd')}</button>
+        <button class="btn primary" data-act="quick">${t('quickAdd')}</button>
+        <button class="btn" data-act="add">${t('emptyAdd')}</button>
         <button class="btn" data-act="sample">${t('emptySample')}</button>
       </div>
     </section>`;
@@ -659,10 +660,16 @@ function openForm(s) {
   setSeg('usageSeg', s?.usage || 'often');
   syncForm();
   fillAppPicker(s?.pkg || '');
+  formOpener = document.activeElement;
   $('modalBg').classList.add('open');
   setTimeout(() => (s ? field('amount') : field('name')).focus(), 50);
 }
-function closeForm() { $('modalBg').classList.remove('open'); }
+let formOpener = null;
+function closeForm() {
+  if (!$('modalBg').classList.contains('open')) return;
+  $('modalBg').classList.remove('open');
+  if (formOpener && document.contains(formOpener)) formOpener.focus();
+}
 
 form.addEventListener('submit', async e => {
   e.preventDefault();
@@ -702,6 +709,224 @@ $('deleteBtn').onclick = () => {
   toast(t('tDeleted'));
 };
 $('modalBg').addEventListener('click', e => { if (e.target === $('modalBg') || e.target.closest('[data-close]')) closeForm(); });
+
+// ================================================================ まとめて登録（初回のかんたん入力）
+// 手順1で候補を選び、手順2で金額と支払日だけ入れて一度に登録する。料金は国や時期で変わるので候補には持たせない
+const QUICK_FIRST = { ja: ['U-NEXT', 'ABEMA'], ko: ['TVING', 'Melon'] }; // 言語ごとに先に出す地域のサービス
+let quick = null; // { step, sel: Set<key>, custom: [{ key, name }], vals: { key: { amount, cycle, day, usage } } }
+let quickBusy = false;
+
+function quickPresets() {
+  const first = QUICK_FIRST[lang] || [];
+  const rank = p => (first.includes(p[0]) ? first.indexOf(p[0]) : first.length);
+  return PRESETS.map((p, i) => ({ key: 'p' + i, p })).sort((a, b) => rank(a.p) - rank(b.p));
+}
+function quickEntry(key) {
+  if (key[0] === 'p') { const p = PRESETS[+key.slice(1)]; return p ? { key, name: presetName(p), category: p[1], pkg: p[2] } : null; }
+  const c = quick.custom.find(x => x.key === key);
+  return c ? { key, name: c.name, category: 'life', pkg: '' } : null;
+}
+// 選んだものを、手順1の並び順（カテゴリ順 → その他）で返す
+function quickSelected() {
+  const order = CATS.flatMap(c => quickPresets().filter(x => x.p[1] === c.id).map(x => x.key)).concat(quick.custom.map(c => c.key));
+  return order.filter(k => quick.sel.has(k)).map(quickEntry).filter(Boolean);
+}
+// 金額の入力値 → 今の通貨の桁で丸めた金額（空欄・不正・0 は 0）
+function quickAmt(v) {
+  const n = +v;
+  return v !== '' && Number.isFinite(n) ? Math.min(1e9, Math.max(0, roundAmt(n))) : 0;
+}
+// 支払日 D → 今日より後で最初に来る D 日（その月に D 日が無ければ最終日）。空欄なら今日
+// 支払日 D（1〜31日）から、契約の起点日を決める
+// 月払い: D 日がある直近の月（過去でもよい）を起点にして、短い月の末日で D の情報が消えないようにする
+// 年払い: 今日以降で最初に来る D 日（その月に無ければ月末）
+function quickDate(v, cycle = 'month') {
+  const tdy = today();
+  const n = Math.round(+v);
+  if (v === '' || !Number.isFinite(n)) return tdy;
+  const day = Math.min(31, Math.max(1, n));
+  const y = tdy.getFullYear(), m = tdy.getMonth();
+  if (cycle === 'month') {
+    for (let k = 0; k < 12; k++) {
+      if (new Date(y, m - k + 1, 0).getDate() >= day) return new Date(y, m - k, day);
+    }
+  }
+  const on = mm => new Date(y, mm, Math.min(day, new Date(y, mm + 1, 0).getDate()));
+  return on(m) >= tdy ? on(m) : on(m + 1);
+}
+
+let quickOpener = null;
+function openQuick() {
+  quickOpener = document.activeElement;
+  quick = { step: 1, sel: new Set(), custom: [], vals: {} };
+  renderQuick();
+  $('quickBg').classList.add('open');
+  setTimeout(() => $('quickBody').querySelector('.chip')?.focus(), 50);
+}
+function closeQuick() {
+  if (!quick) return;
+  $('quickBg').classList.remove('open'); quick = null;
+  if (quickOpener && document.contains(quickOpener)) quickOpener.focus();
+}
+
+function renderQuick() {
+  const body = $('quickBody');
+  if (quick.step === 1) {
+    const chip = (key, name) => `<button type="button" class="chip" data-qkey="${esc(key)}" aria-pressed="${quick.sel.has(key)}">${esc(name)}</button>`;
+    const groups = CATS.map(c => ({ c, list: quickPresets().filter(x => x.p[1] === c.id) })).filter(g => g.list.length);
+    body.innerHTML = `<p class="q-step">${t('quickStep1')}</p>
+      ${groups.map(g => `<div class="q-group" role="group" aria-label="${esc(catName(g.c.id))}">
+        <h3>${esc(catName(g.c.id))}</h3><div class="chips">${g.list.map(x => chip(x.key, presetName(x.p))).join('')}</div></div>`).join('')}
+      <div class="q-group" role="group" aria-label="${esc(t('quickOther'))}">
+        <h3>${t('quickOther')}</h3>
+        ${quick.custom.length ? `<div class="chips">${quick.custom.map(c => chip(c.key, c.name)).join('')}</div>` : ''}
+        <div class="q-other">
+          <input id="quickOtherIn" maxlength="100" autocomplete="off" placeholder="${esc(t('quickOtherPh'))}" aria-label="${esc(t('quickOther'))}">
+          <button type="button" class="btn" data-qother>${t('quickOtherAdd')}</button>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <span class="q-count" id="quickCount" aria-live="polite"></span>
+        <div class="spacer"></div>
+        <button type="button" class="btn" data-close>${t('cancel')}</button>
+        <button type="button" class="btn primary" data-qnext>${t('quickNext')}</button>
+      </div>`;
+    quickCount();
+    return;
+  }
+  const seg = (cls, label, v, opts) => `<div class="seg ${cls}" role="group" aria-label="${esc(label)}">${opts.map(([val, key]) =>
+    `<button type="button" data-v="${val}" class="${val === v ? 'on' : ''}" aria-pressed="${val === v}">${t(key)}</button>`).join('')}</div>`;
+  body.innerHTML = `<p class="q-step">${t('quickStep2')}</p>
+    <div class="q-rows">${quickSelected().map(r => {
+      const v = quick.vals[r.key] || {};
+      return `<div class="q-row" data-qrow="${esc(r.key)}">
+        <div class="q-name"><span class="dot" style="background:${CAT[r.category].color}"></span><b>${esc(r.name)}</b>
+          <button type="button" class="btn icon ghost" data-qdel="${esc(r.key)}" aria-label="${esc(t('quickRemove', { name: r.name }))}">✕</button></div>
+        <div class="q-fields">
+          <label class="q-f"><span>${t('quickAmount')} (${esc(currency)})</span>
+            <input name="amount" type="number" inputmode="decimal" min="0" max="1000000000" step="any" value="${esc(v.amount ?? '')}" placeholder="${esc(t('fAmountPh'))}"></label>
+          <div class="q-f"><span>${t('fCycle')}</span>${seg('q-cyc', t('fCycle'), v.cycle || 'month', [['month', 'cMonth'], ['year', 'cYear']])}</div>
+          <label class="q-f"><span>${t('quickDay')}</span>
+            <input name="day" type="number" inputmode="numeric" min="1" max="31" step="1" value="${esc(v.day ?? '')}" placeholder="${esc(t('quickDayPh'))}"></label>
+          <div class="q-f q-use"><span>${t('fUsage')}</span>${seg('q-usage', t('fUsage'), v.usage || 'often', [['often', 'uOften'], ['sometimes', 'uSometimes'], ['rarely', 'uRarely']])}</div>
+        </div>
+      </div>`;
+    }).join('')}</div>
+    <small class="hint">${t('quickDayHint')}</small>
+    <p class="q-note" id="quickNote" aria-live="polite"></p>
+    <div class="modal-foot">
+      <button type="button" class="btn" data-qback>${t('quickBack')}</button>
+      <div class="spacer"></div>
+      <button type="button" class="btn" data-close>${t('cancel')}</button>
+      <button type="button" class="btn primary" data-qsave>${t('quickSave')}</button>
+    </div>`;
+  quickNote();
+}
+function quickCount() {
+  $('quickCount').textContent = t('quickSelected', { n: quick.sel.size });
+  $('quickBody').querySelector('[data-qnext]').disabled = !quick.sel.size;
+}
+// 手順2の入力を読み取り（戻ったときに残すため quick.vals にも控える）
+function quickRead() {
+  return [...$('quickBody').querySelectorAll('[data-qrow]')].map(row => {
+    const key = row.dataset.qrow;
+    const v = {
+      amount: row.querySelector('[name=amount]').value, cycle: row.querySelector('.q-cyc .on')?.dataset.v || 'month',
+      day: row.querySelector('[name=day]').value, usage: row.querySelector('.q-usage .on')?.dataset.v || 'often',
+    };
+    quick.vals[key] = v;
+    return { ...quickEntry(key), ...v };
+  }).filter(r => r.name);
+}
+function quickNote() {
+  const rows = quickRead();
+  const skip = rows.filter(r => !quickAmt(r.amount)).length;
+  const none = skip === rows.length;
+  $('quickNote').textContent = none ? t('quickNone') : skip ? t('quickSkip', { n: skip }) : '';
+  $('quickBody').querySelector('[data-qsave]').disabled = none;
+}
+function quickAddOther() {
+  const inp = $('quickOtherIn');
+  const name = oneLine(inp.value, 100);
+  if (!name) return inp.focus();
+  // 候補と同じ名前なら候補を選ぶ。入力済みの名前なら同じものを選び直す
+  let key = quickPresets().find(x => presetName(x.p) === name)?.key || quick.custom.find(c => c.name === name)?.key;
+  if (!key) { key = 'c' + quick.custom.length; quick.custom.push({ key, name }); }
+  quick.sel.add(key);
+  renderQuick();
+  $('quickOtherIn').focus();
+}
+async function quickSave() {
+  if (!quick || quickBusy) return;
+  const rows = quickRead().filter(r => quickAmt(r.amount));
+  if (!rows.length) return;
+  quickBusy = true;
+  try {
+    const apps = Usage.available && rows.some(r => r.pkg) ? await Usage.listApps() : [];
+    if (!quick) return; // 待っている間に閉じた
+    const seen = new Set(items.map(i => i.id));
+    const added = rows.map(r => cleanItem({
+      id: uid(), name: r.name, category: r.category, amount: quickAmt(r.amount),
+      cycle: r.cycle === 'year' ? 'year' : 'month', cycleMonths: 1, status: 'active', date: fmtISO(quickDate(r.day, r.cycle === 'year' ? 'year' : 'month')),
+      usage: has(USAGE_KEY, r.usage) ? r.usage : 'often', payment: '', url: '', memo: '',
+      pkg: r.pkg && apps.some(a => a.package === r.pkg) ? r.pkg : '', lastUsed: '', auto: null,
+    }, seen)).filter(Boolean);
+    if (!added.length) return;
+    items = items.concat(added);
+    saveItems();
+    closeQuick();
+    render();
+    toast(t('tQuickAdded', { n: added.length }));
+    if (added.some(s => s.pkg)) refreshUsage();
+  } finally { quickBusy = false; }
+}
+
+// 入力が多いので、背景のクリックでは閉じない（✕・キャンセル・Esc で閉じる）
+$('quickBg').addEventListener('click', e => {
+  if (!quick) return;
+  if (e.target.closest('[data-close]')) return closeQuick();
+  const chip = e.target.closest('[data-qkey]');
+  if (chip) {
+    const k = chip.dataset.qkey;
+    if (quick.sel.has(k)) quick.sel.delete(k); else quick.sel.add(k);
+    chip.setAttribute('aria-pressed', String(quick.sel.has(k)));
+    return quickCount();
+  }
+  if (e.target.closest('[data-qother]')) return quickAddOther();
+  if (e.target.closest('[data-qnext]')) {
+    if (!quick.sel.size) return;
+    quick.step = 2; renderQuick();
+    $('quickBody').querySelector('[name=amount]')?.focus();
+    return;
+  }
+  if (e.target.closest('[data-qback]')) {
+    quickRead(); quick.step = 1; renderQuick();
+    $('quickBody').querySelector('[data-qnext]')?.focus();
+    return;
+  }
+  const del = e.target.closest('[data-qdel]');
+  if (del) {
+    quickRead();
+    const keys = [...$('quickBody').querySelectorAll('[data-qdel]')].map(b => b.dataset.qdel);
+    const idx = keys.indexOf(del.dataset.qdel);
+    quick.sel.delete(del.dataset.qdel);
+    if (!quick.sel.size) quick.step = 1; // 全部外したら選ぶ画面に戻る
+    renderQuick();
+    const rows = $('quickBody').querySelectorAll('.q-row input[name=amount]');
+    (quick.step === 2 ? rows[Math.min(idx, rows.length - 1)] : $('quickBody').querySelector('.chip'))?.focus();
+    return;
+  }
+  const sb = e.target.closest('.q-row .seg button');
+  if (sb) {
+    sb.parentElement.querySelectorAll('button').forEach(b => { b.classList.toggle('on', b === sb); b.setAttribute('aria-pressed', String(b === sb)); });
+    return;
+  }
+  if (e.target.closest('[data-qsave]')) quickSave();
+});
+$('quickBg').addEventListener('input', () => { if (quick && quick.step === 2) quickNote(); });
+$('quickBg').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229 && e.target.id === 'quickOtherIn') { e.preventDefault(); quickAddOther(); }
+});
 
 // ================================================================ 使用状況の自動判定（Android アプリ版のみ）
 async function refreshUsage() {
@@ -859,6 +1084,7 @@ $('curSel').addEventListener('change', e => {
 function act(name) {
   $('menu').hidden = true;
   if (name === 'add') openForm();
+  if (name === 'quick') openQuick();
   if (name === 'sample') loadSample();
   if (name === 'export') exportJSON();
   if (name === 'csv') exportCSV();
@@ -894,7 +1120,7 @@ document.addEventListener('change', e => {
   if (e.target.id === 'sortSel') { sortKey = e.target.value; pref.set('sort', sortKey); render(); }
 });
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { closeForm(); $('menu').hidden = true; }
+  if (e.key === 'Escape') { closeForm(); closeQuick(); $('menu').hidden = true; }
 });
 let rt;
 window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(drawTreemap, 150); });
