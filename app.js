@@ -21,9 +21,11 @@ const LANG_CUR = { ja: 'JPY', en: 'USD', ko: 'KRW', es: 'EUR' };
 // サンプルデータの金額を通貨に合わせるための、円からのおおよその換算率（サンプル専用。実データの換算には使わない）
 const JPY_RATE = { JPY: 1, KRW: 9, USD: 0.0067, EUR: 0.0062, GBP: 0.0053, MXN: 0.12, COP: 27, ARS: 6, CLP: 6.3, PEN: 0.025, CAD: 0.0093, AUD: 0.01, INR: 0.56, BRL: 0.036 };
 const locale = () => (navigator.language && navigator.language.toLowerCase().startsWith(lang) ? navigator.language : { ja: 'ja-JP', en: 'en-US', ko: 'ko-KR', es: 'es-ES' }[lang]);
-const curDigits = () => new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits;
+const curDigits = (c = currency) => new Intl.NumberFormat('en', { style: 'currency', currency: c }).resolvedOptions().maximumFractionDigits;
+const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
 function t(key, p = {}) {
+  if (p.n === 1 && I18N[lang] && has(I18N[lang], key + '_one')) key += '_one'; // 英語・スペイン語の単数形
   let s = (I18N[lang] && I18N[lang][key]) ?? I18N.en[key] ?? key;
   for (const [k, v] of Object.entries(p)) s = s.split(`{${k}}`).join(v);
   return s;
@@ -68,7 +70,8 @@ let storageOK = true;
 function loadItems() {
   try {
     const raw = localStorage.getItem(KEY);
-    return raw ? JSON.parse(raw).items || [] : [];
+    const list = raw ? JSON.parse(raw).items : [];
+    return Array.isArray(list) ? list : [];
   } catch { storageOK = false; return []; }
 }
 function saveItems() {
@@ -97,36 +100,17 @@ function sampleAmount(i, cur = currency) {
   return Math.round(raw / 10) * 10;                            // 円など
 }
 const sampleNames = l => (I18N[l] || I18N.en).samples.split('|');
-// 以前に作ったサンプル（印が付いていないもの）を、名前と金額が一致するときだけサンプルとして扱う
-const LEGACY_SAMPLE_NAMES = { '光回線': 4 }; // 初期版のサンプル名
-items.forEach(s => {
-  if (s.sample != null) return;
-  const amountMatches = i => s.amount === SAMPLE_DEF[i][0] || CURRENCIES.some(c => Math.abs(sampleAmount(i, c) - s.amount) < 0.005);
-  for (const l of Object.keys(I18N)) {
-    const i = sampleNames(l).indexOf(s.name);
-    if (i >= 0 && amountMatches(i)) { s.sample = i; return; }
-  }
-  const legacy = LEGACY_SAMPLE_NAMES[s.name];
-  if (legacy != null && amountMatches(legacy)) s.sample = legacy;
-});
-// サンプルの名前と金額を、今の言語・通貨に合わせる（自分で編集したものは対象外）
-function syncSamples() {
-  items.forEach(s => {
-    if (s.sample == null || !SAMPLE_DEF[s.sample]) return;
-    s.name = sampleNames(lang)[s.sample];
-    s.amount = sampleAmount(s.sample);
-  });
-}
-syncSamples();
 
 // ================================================================ ユーティリティ
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = v => new Intl.NumberFormat(locale(), { style: 'currency', currency, maximumFractionDigits: curDigits() }).format(v || 0);
 const moneyShort = v => new Intl.NumberFormat(locale(), { notation: 'compact', maximumFractionDigits: 1 }).format(v || 0);
-const roundAmt = v => { const f = 10 ** curDigits(); return Math.round((+v || 0) * f) / f; };
+const roundAmt = (v, c = currency) => { const f = 10 ** curDigits(c); return Math.round((+v || 0) * f) / f; };
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const safeUrl = u => (/^https?:\/\//i.test(u || '') ? u : '');
+const pct = v => new Intl.NumberFormat(locale(), { style: 'percent', maximumFractionDigits: 0 }).format(v);
+const listJoin = arr => { try { return new Intl.ListFormat(locale(), { type: 'conjunction' }).format(arr); } catch { return arr.join(', '); } };
 
 function today() { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }
 function parseDate(s) {
@@ -151,8 +135,61 @@ function agoLabel(ms) {
 }
 function durationLabel(ms) {
   const min = Math.round(ms / 60000);
-  return min >= 60 ? t('hours', { n: (min / 60).toFixed(min >= 600 ? 0 : 1).replace(/\.0$/, '') }) : t('minutes', { n: min });
+  return min >= 60 ? t('hours', { n: new Intl.NumberFormat(locale(), { maximumFractionDigits: min >= 600 ? 0 : 1 }).format(min / 60) }) : t('minutes', { n: min });
 }
+
+// 保存データ・バックアップの1件を検証して、決まった形にそろえる（壊れたデータや不正な値で画面が止まらないように）
+const CYCLES = ['month', 'year', 'week', 'custom'];
+const oneLine = (v, n) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n);
+const multiLine = (v, n) => String(v ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').slice(0, n);
+function cleanItem(s, seen, cur = currency) {
+  try {
+    if (!s || typeof s !== 'object') return null;
+    const date = String(s.date ?? '');
+    const name = oneLine(s.name, 100);
+    if (!name || !parseDate(date)) return null;
+    let id = String(s.id ?? '');
+    if (!/^[a-z0-9]{4,32}$/i.test(id) || seen.has(id)) id = uid();
+    seen.add(id);
+    const a = s.auto && typeof s.auto === 'object' ? s.auto : null;
+    const out = {
+      id, name, category: has(CAT, s.category) ? s.category : 'life',
+      amount: Math.min(1e9, Math.max(0, roundAmt(s.amount, cur))), cycle: CYCLES.includes(s.cycle) ? s.cycle : 'month',
+      cycleMonths: Math.min(60, Math.max(1, Math.round(+s.cycleMonths || 1))), status: has(STATUS_KEY, s.status) ? s.status : 'active',
+      date, usage: has(USAGE_KEY, s.usage) ? s.usage : 'often',
+      payment: oneLine(s.payment, 100), url: safeUrl(oneLine(s.url, 500)), memo: multiLine(s.memo, 1000),
+      pkg: /^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$/i.test(String(s.pkg ?? '')) ? String(s.pkg) : '',
+      lastUsed: parseDate(String(s.lastUsed ?? '')) ? String(s.lastUsed) : '',
+      auto: a ? { totalMs: Math.max(0, +a.totalMs || 0), lastUsed: Math.max(0, +a.lastUsed || 0), checked: Math.max(0, +a.checked || 0) } : null,
+    };
+    if (Number.isInteger(s.sample) && SAMPLE_DEF[s.sample]) out.sample = s.sample;
+    return out;
+  } catch { return null; }
+}
+{ const seen = new Set(); items = items.map(s => cleanItem(s, seen)).filter(Boolean); }
+// 以前に作ったサンプル（印が付いていないもの）を、名前と金額が一致するときだけサンプルとして扱う
+const LEGACY_SAMPLE_NAMES = { '光回線': 4 }; // 初期版のサンプル名
+// 自分で入れた契約を誤ってサンプル扱いしないよう、移行は1回だけ行う
+if (!pref.get('sampleMigrated')) items.forEach(s => {
+  if (s.sample != null) return;
+  const amountMatches = i => s.amount === SAMPLE_DEF[i][0] || CURRENCIES.some(c => Math.abs(sampleAmount(i, c) - s.amount) < 0.005);
+  for (const l of Object.keys(I18N)) {
+    const i = sampleNames(l).indexOf(s.name);
+    if (i >= 0 && amountMatches(i)) { s.sample = i; return; }
+  }
+  const legacy = LEGACY_SAMPLE_NAMES[s.name];
+  if (legacy != null && amountMatches(legacy)) s.sample = legacy;
+});
+pref.set('sampleMigrated', '1');
+// サンプルの名前と金額を、今の言語・通貨に合わせる（自分で編集したものは対象外）
+function syncSamples() {
+  items.forEach(s => {
+    if (s.sample == null || !SAMPLE_DEF[s.sample]) return;
+    s.name = sampleNames(lang)[s.sample];
+    s.amount = sampleAmount(s.sample);
+  });
+}
+syncSamples();
 
 // ================================================================ 計算
 const isActive = s => s.status !== 'cancelling';
@@ -237,8 +274,6 @@ function applyStaticText() {
   $('curLabel').textContent = `(${currency})`;
   $('catSelect').innerHTML = CATS.map(c => `<option value="${c.id}">${esc(catName(c.id))}</option>`).join('');
   $('presets').innerHTML = PRESETS.map(p => `<option value="${esc(presetName(p))}">`).join('');
-  const digits = curDigits();
-  document.querySelector('#form [name=amount]').step = digits ? String(10 ** -digits) : '1';
 }
 
 // ホーム画面に追加したときのアプリ名も、今の言語にする
@@ -301,7 +336,7 @@ function render() {
       <div class="list-head">
         <h2 class="sec" style="margin:0">${t('secList')} <small>${t('listCount', { n: items.length })}</small></h2>
         <div class="spacer"></div>
-        <select id="sortSel" aria-label="sort">
+        <select id="sortSel" aria-label="${esc(t('sortLabel'))}">
           <option value="monthly">${t('sortMonthly')}</option>
           <option value="next">${t('sortNext')}</option>
           <option value="usage">${t('sortUsage')}</option>
@@ -357,6 +392,11 @@ function alertsHtml() {
   const tdy = today();
   const list = [];
   for (const s of items) {
+    // 体験終了日を過ぎても「無料体験中」のままの契約
+    if (s.status === 'trial' && anchor(s) && anchor(s) < tdy) {
+      list.push({ s, d: -1, kind: 'trial', tag: t('tagTrial'), text: t('alTrialPast', { date: fmtMD(anchor(s)) }), when: t('daysAgo', { n: daysBetween(anchor(s), tdy) }) });
+      continue;
+    }
     const next = nextPayment(s);
     if (!next) continue;
     const d = daysBetween(tdy, next);
@@ -370,7 +410,7 @@ function alertsHtml() {
     <div class="alert" data-id="${esc(a.s.id)}">
       <span class="atag ${a.kind}">${a.tag}</span>
       <span class="msg"><b>${esc(a.s.name)}</b> ${a.text}</span>
-      <span class="when ${a.d <= 3 ? 'soon' : ''}">${daysLabel(a.d)}</span>
+      <span class="when ${a.d <= 3 ? 'soon' : ''}">${a.when || daysLabel(a.d)}</span>
     </div>`).join('')}</section>` : '';
 }
 
@@ -415,7 +455,7 @@ function catHtml() {
   if (!cats.length) return `<p class="muted">${t('treemapNone')}</p>`;
   return `<div class="catbars">${cats.map(c => `
     <div class="catbar"><div class="top"><span><span class="dot" style="background:${c.color}"></span> ${esc(catName(c.id))}</span>
-      <span class="num"><b>${money(c.v)}</b>${t('perMonth')} <span class="muted">${Math.round(c.v / total * 100)}%</span></span></div>
+      <span class="num"><b>${money(c.v)}</b>${t('perMonth')} <span class="muted">${pct(c.v / total)}</span></span></div>
       <div class="track"><i style="width:${c.v / total * 100}%;background:${c.color}"></i></div></div>`).join('')}</div>`;
 }
 
@@ -432,7 +472,7 @@ function insightHtml(st) {
   const trials = items.filter(s => s.status === 'trial');
   if (trials.length) tips.push(t('insTrial', { n: trials.length }));
   const unused = items.filter(s => { const l = lastUsedMs(s); return isActive(s) && l != null && Date.now() - l > 30 * 86400000; });
-  if (unused.length) tips.push(t('insUnused', { names: unused.map(s => esc(s.name)).join(', ') }));
+  if (unused.length) tips.push(t('insUnused', { names: listJoin(unused.map(s => esc(s.name))) }));
   if (st.saveYear > 0) tips.push(t('insTenYears', { a: money(st.saveYear * 10) }));
   return tips.length ? `<ul class="notes">${tips.map(x => `<li>${x}</li>`).join('')}</ul>` : `<p class="muted">${t('insNone')}</p>`;
 }
@@ -464,7 +504,7 @@ function listHtml() {
       <div class="nm"><span class="dot" style="background:${CAT[s.category]?.color};width:10px;height:10px"></span>
         <div><b>${esc(s.name)}</b><small>${esc(catName(s.category))} · <span class="usage ${s.usage}">${t(USAGE_KEY[s.usage])}</span>
           ${s.status !== 'active' ? `<span class="status ${s.status}">${t(STATUS_KEY[s.status])}</span>` : ''}
-          ${url ? ` · <a href="${esc(url)}" target="_blank" rel="noopener" data-link>${t('manage')}</a>` : ''}</small>
+          ${url ? ` · <a href="${esc(url)}" target="_blank" rel="noopener noreferrer" data-link>${t('manage')}</a>` : ''}</small>
           ${usageInfoHtml(s)}</div></div>
       <div class="r"><b class="num">${money(s.amount)}</b><span class="k">${cycleText(s)}</span></div>
       <div class="r hide-sm"><span class="num">${money(monthly(s))}</span><span class="k">${t('perMonth')}</span></div>
@@ -515,7 +555,7 @@ function drawTreemap() {
       title="${esc(s.name)} ${money(v)}${t('perMonth')}">
       ${h >= 26 && w >= 34 ? `<div class="tn">${esc(s.name)}</div>` : ''}
       ${h > 40 ? `<div class="ta num">${money(v)}</div>` : ''}
-      ${small ? '' : `<div class="ts">${Math.round(v / total * 100)}% · ${t(USAGE_KEY[s.usage])}</div>`}
+      ${small ? '' : `<div class="ts">${pct(v / total)} · ${t(USAGE_KEY[s.usage])}</div>`}
       ${s.usage === 'rarely' && w > 70 && h > 44 ? `<span class="tag">${t('tileReview')}</span>` : ''}
     </div>`;
   }).join('') || `<p class="muted">${t('treemapNone')}</p>`;
@@ -583,6 +623,7 @@ field('name').addEventListener('input', async () => {
 }));
 function syncForm() {
   $('customWrap').hidden = segVal('cycleSeg') !== 'custom';
+  field('cycleMonths').disabled = $('customWrap').hidden; // 隠れている欄は入力チェックの対象にしない
   const trial = segVal('statusSeg') === 'trial';
   $('dateLabel').textContent = trial ? t('fDateTrial') : t('fDate');
   $('dateHint').textContent = trial ? t('fDateHintTrial') : t('fDateHint');
@@ -631,15 +672,15 @@ form.addEventListener('submit', async e => {
     id: editingId || uid(),
     name: field('name').value.trim().slice(0, 100),
     category: CAT[field('category').value] ? field('category').value : 'life',
-    amount: Math.max(0, roundAmt(field('amount').value)),
+    amount: Math.min(1e9, Math.max(0, roundAmt(field('amount').value))),
     cycle: segVal('cycleSeg'),
     cycleMonths: Math.min(60, Math.max(1, Math.round(+field('cycleMonths').value || 1))),
     status: segVal('statusSeg'),
     date: field('date').value,
     usage: segVal('usageSeg'),
-    payment: field('payment').value.trim(),
-    url: field('url').value.trim(),
-    memo: field('memo').value.trim(),
+    payment: oneLine(field('payment').value, 100),
+    url: safeUrl(field('url').value.trim()).slice(0, 500),
+    memo: multiLine(field('memo').value.trim(), 1000),
     pkg,
     lastUsed: old?.lastUsed || '',
     auto: old && old.pkg === pkg ? old.auto : null,
@@ -717,27 +758,42 @@ function exportCSV() {
       nextPayment(s) ? fmtISO(nextPayment(s)) : '', s.payment, s.memo]));
   download(`lifepartner-${fmtISO(today())}.csv`, '﻿' + rows.map(r => r.map(q).join(',')).join('\r\n'), 'text/csv');
 }
+// カレンダー形式（RFC 5545）。29〜31日払いは「その月の最終日を超えない日」に、長い行は75バイトで折り返す
 function exportICS() {
   const act = items.filter(s => isActive(s) && anchor(s));
   if (!act.length) return toast(t('tIcsNone'));
   const icsDate = d => fmtISO(d).replace(/-/g, '');
-  const escI = s => String(s).replace(/[\\;,]/g, m => '\\' + m).replace(/\n/g, '\\n');
+  const escI = s => String(s).replace(/[\\;,]/g, m => '\\' + m).replace(/\r\n?|\n/g, '\\n');
+  const enc = new TextEncoder();
+  const fold = line => {
+    const out = []; let cur = '', bytes = 0;
+    for (const ch of line) {
+      const b = enc.encode(ch).length;
+      if (bytes + b > (out.length ? 74 : 75)) { out.push(cur); cur = ''; bytes = 0; }
+      cur += ch; bytes += b;
+    }
+    out.push(cur);
+    return out.join('\r\n ');
+  };
+  const lastDays = day => (day >= 29 ? `;BYMONTHDAY=${Array.from({ length: day - 27 }, (_, i) => 28 + i).join(',')};BYSETPOS=-1` : '');
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
-  const ev = act.map(s => {
-    const start = s.status === 'trial' ? anchor(s) : nextPayment(s) || anchor(s);
+  const lines = act.flatMap(s => {
+    const base = anchor(s);
+    const start = s.status === 'trial' ? base : nextPayment(s) || base;
     const end = new Date(start); end.setDate(end.getDate() + 1);
     const rule = s.status === 'trial' ? '' :
       s.cycle === 'week' ? 'RRULE:FREQ=WEEKLY' :
-      s.cycle === 'year' ? 'RRULE:FREQ=YEARLY' :
-      `RRULE:FREQ=MONTHLY;INTERVAL=${s.cycle === 'custom' ? s.cycleMonths : 1}${anchor(s).getDate() === 31 ? ';BYMONTHDAY=-1' : ''}`;
+      s.cycle === 'year' ? `RRULE:FREQ=YEARLY;BYMONTH=${base.getMonth() + 1}${lastDays(base.getMonth() === 1 ? base.getDate() : 0)}` :
+      `RRULE:FREQ=MONTHLY;INTERVAL=${s.cycle === 'custom' ? s.cycleMonths : 1}${lastDays(base.getDate())}`;
     const title = s.status === 'trial' ? t('icsTrial', { name: s.name, a: money(s.amount) }) : t('icsPay', { name: s.name, a: money(s.amount) });
     return ['BEGIN:VEVENT', `UID:${s.id}@subsc-app`, `DTSTAMP:${stamp}`,
       `DTSTART;VALUE=DATE:${icsDate(start)}`, `DTEND;VALUE=DATE:${icsDate(end)}`, rule,
       `SUMMARY:${escI(title)}`, `DESCRIPTION:${escI(`${priceText(s)}${s.memo ? '\n' + s.memo : ''}`)}`,
       'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${escI(title)}`, `TRIGGER:-P${s.status === 'trial' || s.usage === 'rarely' ? 3 : 1}D`, 'END:VALARM',
-      'END:VEVENT'].filter(Boolean).join('\r\n');
+      'END:VEVENT'].filter(Boolean);
   });
-  download('lifepartner-calendar.ics', ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//lifepartner//EN', 'CALSCALE:GREGORIAN', ...ev, 'END:VCALENDAR'].join('\r\n'), 'text/calendar');
+  const all = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//lifepartner//EN', 'CALSCALE:GREGORIAN', ...lines, 'END:VCALENDAR'];
+  download('lifepartner-calendar.ics', all.map(fold).join('\r\n') + '\r\n', 'text/calendar');
   toast(t('tIcs'));
 }
 function importJSON(file) {
@@ -747,26 +803,13 @@ function importJSON(file) {
       const data = JSON.parse(r.result);
       const list = Array.isArray(data) ? data : data.items;
       if (!Array.isArray(list)) throw new Error();
-      // 外部から渡されたファイルの可能性もあるので、すべての値を検証してから取り込む
+      // 外部から渡されたファイルの可能性もあるので、すべての値を検証してから取り込む。金額はファイル側の通貨の桁で丸める
+      const cur = CURRENCIES.includes(data.currency) ? data.currency : currency;
       const seen = new Set();
-      const clean = list.filter(s => s && typeof s === 'object' && s.name && /^\d{4}-\d{2}-\d{2}$/.test(String(s.date)) && parseDate(String(s.date))).map(s => {
-        let id = String(s.id || '');
-        if (!/^[a-z0-9]{4,32}$/i.test(id) || seen.has(id)) id = uid();
-        seen.add(id);
-        return {
-          id, name: String(s.name).slice(0, 100), category: CAT[s.category] ? s.category : 'life',
-          amount: Math.min(1e9, Math.max(0, roundAmt(s.amount))), cycle: ['month', 'year', 'week', 'custom'].includes(s.cycle) ? s.cycle : 'month',
-          cycleMonths: Math.min(60, Math.max(1, Math.round(+s.cycleMonths || 1))), status: STATUS_KEY[s.status] ? s.status : 'active',
-          date: String(s.date), usage: USAGE_KEY[s.usage] ? s.usage : 'often',
-          payment: String(s.payment || '').slice(0, 100), url: safeUrl(String(s.url || '')).slice(0, 500), memo: String(s.memo || '').slice(0, 1000),
-          pkg: /^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$/i.test(String(s.pkg || '')) ? String(s.pkg) : '',
-          lastUsed: /^\d{4}-\d{2}-\d{2}$/.test(String(s.lastUsed || '')) ? String(s.lastUsed) : '',
-          auto: null,
-        };
-      });
+      const clean = list.map(s => cleanItem(s, seen, cur)).filter(Boolean).map(s => ({ ...s, auto: null }));
       if (!confirm(t('cImport', { n: clean.length, m: items.length }))) return;
       items = clean;
-      if (CURRENCIES.includes(data.currency)) { currency = data.currency; pref.set('currency', currency); applyStaticText(); }
+      if (cur !== currency) { currency = cur; pref.set('currency', currency); pref.set('currencyManual', '1'); applyStaticText(); }
       saveItems(); render(); refreshUsage();
       toast(t('tRestored', { n: clean.length }));
     } catch { alert(t('importErr')); }
@@ -776,7 +819,7 @@ function importJSON(file) {
 function loadSample() {
   if (items.length && !confirm(t('cSample'))) return;
   const tdy = today();
-  const d = (offset, back = 0) => { const x = new Date(tdy); x.setDate(x.getDate() + offset); x.setMonth(x.getMonth() - back); return fmtISO(x); };
+  const d = (offset, back = 0) => { const x = new Date(tdy); x.setDate(x.getDate() + offset); return fmtISO(addMonths(x, -back)); };
   const names = sampleNames(lang);
   const sample = SAMPLE_DEF.map(([, category, cycle, status, offset, back, usage], i) => ({
     id: uid(), name: names[i], category, amount: sampleAmount(i), cycle, cycleMonths: 1, status, date: d(offset, back), usage,
@@ -803,7 +846,8 @@ $('langSel').addEventListener('change', e => {
   lang = e.target.value;
   pref.set('lang', lang);
   syncSamples();
-  if (!pref.get('currencyManual')) setCurrency(LANG_CUR[lang]);
+  // 自分で入れた契約があるときは、金額の意味が変わってしまうので通貨は切り替えない
+  if (!pref.get('currencyManual') && !items.some(s => s.sample == null)) setCurrency(LANG_CUR[lang]);
   saveItems();
   applyStaticText(); render();
 });
