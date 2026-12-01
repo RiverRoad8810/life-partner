@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ライフパートナー</title>
+<meta name="description" content="Track subscriptions and regular bills: monthly and yearly totals, upcoming renewals, and what is worth cancelling. Data stays on your device.">
+<meta name="theme-color" content="#0e1a2b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><img src="icon.svg" alt="" width="28" height="28"><span data-i18n="appName"></span><span class="beta">BETA</span></div>
+  <div class="spacer"></div>
+  <button class="btn primary" id="addBtn" data-i18n="add"></button>
+  <button class="btn icon" id="menuBtn" data-i18n-aria="menu">⋯</button>
+  <div class="menu panel" id="menu" hidden>
+    <div class="menu-row"><span data-i18n="menuLang"></span><select id="langSel"></select></div>
+    <div class="menu-row"><span data-i18n="menuCurrency"></span><select id="curSel"></select></div>
+    <small class="menu-note" data-i18n="curNote"></small>
+    <hr>
+    <button data-act="ics" data-i18n="menuIcs"></button>
+    <button data-act="export" data-i18n="menuExport"></button>
+    <button data-act="import" data-i18n="menuImport"></button>
+    <button data-act="csv" data-i18n="menuCsv"></button>
+    <hr>
+    <button data-act="sample" data-i18n="menuSample"></button>
+    <button data-act="clear" class="danger" data-i18n="menuClear"></button>
+    <hr>
+    <a class="menu-link" id="privacyLink" href="privacy.html" data-i18n="menuPrivacy"></a>
+  </div>
+  <input type="file" id="importFile" accept="application/json,.json" hidden>
+</header>
+
+<div class="storage-warn" id="storageWarn" data-i18n="storageWarn" hidden></div>
+
+<main id="main"></main>
+
+<footer class="foot">
+  <p data-i18n="foot1"></p>
+  <p data-i18n-html="foot2"></p>
+  <p data-i18n="foot3"></p>
+  <p><a id="privacyLink2" href="privacy.html" data-i18n="footPrivacy"></a></p>
+</footer>
+
+<!-- 追加・編集フォーム -->
+<div class="modal-bg" id="modalBg">
+  <form class="modal panel" id="form" autocomplete="off">
+    <div class="modal-head">
+      <h2 id="formTitle"></h2>
+      <button type="button" class="btn icon ghost" data-close data-i18n-aria="close">✕</button>
+    </div>
+
+    <label class="field">
+      <span data-i18n="fName"></span>
+      <input name="name" list="presets" required maxlength="100" data-i18n-ph="fNamePh">
+      <datalist id="presets"></datalist>
+    </label>
+
+    <div class="grid2">
+      <label class="field">
+        <span data-i18n="fCategory"></span>
+        <select name="category" id="catSelect"></select>
+      </label>
+      <label class="field">
+        <span><span data-i18n="fAmount"></span> <span id="curLabel" class="muted"></span></span>
+        <input name="amount" type="number" inputmode="decimal" min="0" step="any" required data-i18n-ph="fAmountPh">
+      </label>
+    </div>
+
+    <div class="field">
+      <span data-i18n="fCycle"></span>
+      <div class="seg" id="cycleSeg">
+        <button type="button" data-v="month" class="on" data-i18n="cMonth"></button>
+        <button type="button" data-v="year" data-i18n="cYear"></button>
+        <button type="button" data-v="week" data-i18n="cWeek"></button>
+        <button type="button" data-v="custom" data-i18n="cCustom"></button>
+      </div>
+      <label class="inline" id="customWrap" hidden><input name="cycleMonths" type="number" min="1" max="60" value="3"> <span data-i18n="fCustomSuffix"></span></label>
+    </div>
+
+    <div class="field">
+      <span data-i18n="fStatus"></span>
+      <div class="seg" id="statusSeg">
+        <button type="button" data-v="active" class="on" data-i18n="sActive"></button>
+        <button type="button" data-v="trial" data-i18n="sTrial"></button>
+        <button type="button" data-v="cancelling" data-i18n="sCancelling"></button>
+      </div>
+    </div>
+
+    <label class="field">
+      <span id="dateLabel"></span>
+      <input name="date" type="date" required>
+      <small class="hint" id="dateHint"></small>
+      <small class="hint" data-i18n="fDateNote"></small>
+    </label>
+
+    <label class="field" id="appField" hidden>
+      <span data-i18n="fApp"></span>
+      <select name="pkg" id="pkgSelect"></select>
+      <small class="hint" data-i18n="fAppHint"></small>
+    </label>
+
+    <div class="field">
+      <span data-i18n="fUsage"></span>
+      <div class="seg" id="usageSeg">
+        <button type="button" data-v="often" class="on" data-i18n="uOften"></button>
+        <button type="button" data-v="sometimes" data-i18n="uSometimes"></button>
+        <button type="button" data-v="rarely" data-i18n="uRarely"></button>
+      </div>
+    </div>
+
+    <details class="more">
+      <summary data-i18n="fMore"></summary>
+      <label class="field"><span data-i18n="fPayment"></span><input name="payment" maxlength="100" data-i18n-ph="fPaymentPh"></label>
+      <label class="field"><span data-i18n="fUrl"></span><input name="url" type="url" maxlength="500" placeholder="https://"></label>
+      <label class="field"><span data-i18n="fMemo"></span><textarea name="memo" rows="2" maxlength="1000" data-i18n-ph="fMemoPh"></textarea></label>
+    </details>
+
+    <div class="modal-foot">
+      <button type="button" class="btn danger ghost" id="deleteBtn" data-i18n="delete" hidden></button>
+      <div class="spacer"></div>
+      <button type="button" class="btn" data-close data-i18n="cancel"></button>
+      <button type="submit" class="btn primary" data-i18n="save"></button>
+    </div>
+  </form>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="i18n.js"></script>
+<script src="usage.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

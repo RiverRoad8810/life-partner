@@ -1,0 +1,14 @@
+{
+  "name": "ライフパートナー",
+  "short_name": "ライフパートナー",
+  "description": "サブスク・固定費の合計、更新日、見直し候補がひと目でわかる",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f2ec",
+  "theme_color": "#0e1a2b",
+  "lang": "ja",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
