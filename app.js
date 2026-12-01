@@ -162,11 +162,36 @@ function cleanItem(s, seen, cur = currency) {
       lastUsed: parseDate(String(s.lastUsed ?? '')) ? String(s.lastUsed) : '',
       auto: a ? { totalMs: Math.max(0, +a.totalMs || 0), lastUsed: Math.max(0, +a.lastUsed || 0), checked: Math.max(0, +a.checked || 0) } : null,
     };
+    // 解約予定にした日（節約の実績の起点）。解約予定でない項目には持たせない
+    out.cancelledAt = out.status === 'cancelling' && parseDate(String(s.cancelledAt ?? '')) ? String(s.cancelledAt) : '';
     if (Number.isInteger(s.sample) && SAMPLE_DEF[s.sample]) out.sample = s.sample;
     return out;
   } catch { return null; }
 }
+// 解約予定なのに cancelledAt が無い項目（以前のデータ・古いバックアップ）は、今日を起点にする（過去分は数えない）
+function fillCancelledAt(list) {
+  let n = 0;
+  list.forEach(s => { if (s.status === 'cancelling' && !s.cancelledAt) { s.cancelledAt = fmtISO(today()); n++; } });
+  return n;
+}
 { const seen = new Set(); items = items.map(s => cleanItem(s, seen)).filter(Boolean); }
+if (fillCancelledAt(items)) saveItems();
+
+// 削除した解約済み項目の実績（累計・年ペースに含め続ける）
+const SAVED_MAX = 200;
+function cleanSaved(x, cur = currency) {
+  if (!x || typeof x !== 'object') return null;
+  const date = String(x.date ?? ''), cancelledAt = String(x.cancelledAt ?? '');
+  if (!parseDate(date) || !parseDate(cancelledAt)) return null;
+  return {
+    amount: Math.min(1e9, Math.max(0, roundAmt(x.amount, cur))),
+    cycle: CYCLES.includes(x.cycle) ? x.cycle : 'month', cycleMonths: Math.min(60, Math.max(1, Math.round(+x.cycleMonths || 1))),
+    date, cancelledAt,
+  };
+}
+function cleanSavedList(list, cur) { return (Array.isArray(list) ? list : []).map(x => cleanSaved(x, cur)).filter(Boolean).slice(-SAVED_MAX); }
+let saved = (() => { try { return cleanSavedList(JSON.parse(pref.get('saved') || '[]')); } catch { return []; } })();
+function saveSaved() { saved = saved.slice(-SAVED_MAX); pref.set('saved', JSON.stringify(saved)); }
 // 以前に作ったサンプル（印が付いていないもの）を、名前と金額が一致するときだけサンプルとして扱う
 const LEGACY_SAMPLE_NAMES = { '光回線': 4 }; // 初期版のサンプル名
 // 自分で入れた契約を誤ってサンプル扱いしないよう、移行は1回だけ行う
@@ -241,8 +266,19 @@ function lastUsedMs(s) {
   return d ? d.getTime() : null;
 }
 
+// 解約予定にした翌日〜今日に来るはずだった支払い（回数 × 金額）。解約予定は paymentsBetween が空を返すので、利用中とみなして数える
+function savedSoFar(s) {
+  const from = parseDate(s.cancelledAt);
+  if (!from) return 0;
+  from.setDate(from.getDate() + 1);
+  const tdy = today();
+  if (from > tdy) return 0;
+  return paymentsBetween({ ...s, status: 'active' }, from, tdy).length * (+s.amount || 0);
+}
+
 function stats() {
   const act = items.filter(isActive);
+  const done = items.filter(s => s.cancelledAt).concat(saved);
   const m = act.reduce((a, s) => a + monthly(s), 0);
   const rarely = act.filter(s => s.usage === 'rarely');
   const sometimes = act.filter(s => s.usage === 'sometimes');
@@ -252,6 +288,8 @@ function stats() {
     saveYear: rarely.reduce((a, s) => a + monthly(s), 0) * 12,
     rarely, sometimes,
     cancellingMonthly: cancelling.reduce((a, s) => a + monthly(s), 0), cancelling,
+    savedTotal: done.reduce((a, s) => a + savedSoFar(s), 0),
+    savedYearPace: done.reduce((a, s) => a + monthly(s), 0) * 12,
   };
 }
 
@@ -393,7 +431,7 @@ function render() {
         <div id="bars"></div>
       </section>
       <section class="card">
-        <h2 class="sec">${t('secReview')}${st.saveYear ? ` <small>${t('sumSave')} ${money(st.saveYear)} · ${t('sumSaveSub', { n: st.rarely.length })}</small>` : ''}</h2>
+        <h2 class="sec">${t('secReview')}${st.saveYear ? ` <small>${t('sumSave')} ${money(st.saveYear)} · ${t('sumSaveSub', { n: st.rarely.length })}</small>` : ''}${st.savedYearPace > 0 ? ` <small class="saved-total num">${t('secSavedTotal', { a: money(st.savedTotal) })}</small>` : ''}</h2>
         ${reviewHtml(st)}
       </section>
       <section class="card">
@@ -449,6 +487,8 @@ function summaryHtml(st) {
       <div><dt>${t('sumContracts')}</dt><dd class="num">${t('listCount', { n: st.count })}</dd></div>
     </dl>
     ${st.cancelling.length ? `<p class="total-note">${t('sumCancel')}: ${t('sumCancelVal', { n: st.cancelling.length })} · ${t('sumCancelSub', { a: money(st.cancellingMonthly) })}</p>` : ''}
+    ${st.savedYearPace > 0 ? `<p class="total-saved"><span class="ts-label">${t('sumSavedLabel')}</span>
+      <span class="ts-val"><b class="num">${t('sumSavedTotal', { a: money(st.savedTotal) })}</b> · <span class="num">${t('sumSavedPace', { a: money(st.savedYearPace) })}</span></span></p>` : ''}
   </section>`;
 }
 
@@ -758,6 +798,8 @@ form.addEventListener('submit', async e => {
     pkg,
     lastUsed: old?.lastUsed || '',
     auto: old && old.pkg === pkg ? old.auto : null,
+    // 解約予定に変えたら今日、元から解約予定なら既存の日を保持、それ以外に戻したら消す
+    cancelledAt: segVal('statusSeg') !== 'cancelling' ? '' : old?.status === 'cancelling' && old.cancelledAt ? old.cancelledAt : fmtISO(today()),
   };
   if (!s.name || !parseDate(s.date)) return;
   const i = items.findIndex(x => x.id === s.id);
@@ -772,6 +814,11 @@ $('deleteBtn').onclick = () => {
   const s = items.find(x => x.id === editingId);
   if (!s || !confirm(t('cDelete', { name: s.name }))) return;
   items = items.filter(x => x.id !== editingId);
+  // 解約済みの実績は削除しても残す
+  if (s.cancelledAt && s.sample == null) {
+    const k = cleanSaved(s);
+    if (k) { saved.push(k); saveSaved(); }
+  }
   saveItems(); closeForm(); render();
   toast(t('tDeleted'));
 };
@@ -1035,7 +1082,7 @@ async function download(name, text, type) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 function exportJSON() {
-  download(`lifepartner-backup-${fmtISO(today())}.json`, JSON.stringify({ app: 'subsc', version: 1, currency, exported: new Date().toISOString(), items }, null, 2), 'application/json');
+  download(`lifepartner-backup-${fmtISO(today())}.json`, JSON.stringify({ app: 'subsc', version: 1, currency, exported: new Date().toISOString(), items, saved }, null, 2), 'application/json');
   toast(t('tBackup'));
 }
 function exportCSV() {
@@ -1099,8 +1146,12 @@ function importJSON(file) {
       const cur = CURRENCIES.includes(data.currency) ? data.currency : currency;
       const seen = new Set();
       const clean = list.map(s => cleanItem(s, seen, cur)).filter(Boolean).map(s => ({ ...s, auto: null }));
+      fillCancelledAt(clean);
+      // 実績を含まない古いバックアップでは、今の実績を残す
+      const cleanSavedArr = !Array.isArray(data) && Array.isArray(data.saved) ? cleanSavedList(data.saved, cur) : null;
       if (!confirm(t('cImport', { n: clean.length, m: items.length }))) return;
       items = clean;
+      if (cleanSavedArr) { saved = cleanSavedArr; saveSaved(); }
       if (cur !== currency) { currency = cur; pref.set('currency', currency); pref.set('currencyManual', '1'); applyStaticText(); }
       saveItems(); render(); refreshUsage();
       toast(t('tRestored', { n: clean.length }));
@@ -1115,7 +1166,7 @@ function loadSample() {
   const names = sampleNames(lang);
   const sample = SAMPLE_DEF.map(([, category, cycle, status, offset, back, usage], i) => ({
     id: uid(), name: names[i], category, amount: sampleAmount(i), cycle, cycleMonths: 1, status, date: d(offset, back), usage,
-    payment: '', url: '', memo: '', pkg: '', lastUsed: '', auto: null, sample: i,
+    payment: '', url: '', memo: '', pkg: '', lastUsed: '', auto: null, cancelledAt: '', sample: i,
   }));
   items = items.concat(sample);
   saveItems(); render();
@@ -1130,14 +1181,14 @@ function setCurrency(c) {
   pref.set('currency', c);
   syncSamples();
   saveItems();
-  if (items.some(s => s.sample == null)) toast(t('tCurChanged', { c }));
+  if (items.some(s => s.sample == null) || saved.length) toast(t('tCurChanged', { c }));
 }
 $('langSel').addEventListener('change', e => {
   lang = e.target.value;
   pref.set('lang', lang);
   syncSamples();
   // 自分で入れた契約があるときは、金額の意味が変わってしまうので通貨は切り替えない
-  if (!pref.get('currencyManual') && !items.some(s => s.sample == null)) setCurrency(LANG_CUR[lang]);
+  if (!pref.get('currencyManual') && !items.some(s => s.sample == null) && !saved.length) setCurrency(LANG_CUR[lang]);
   saveItems();
   applyStaticText(); render();
 });
@@ -1160,7 +1211,7 @@ function act(name) {
   if (name === 'import') $('importFile').click();
   if (name === 'perm') Usage.openSettings();
   if (name === 'permLater') { pref.set('permLater', String(Date.now())); render(); }
-  if (name === 'clear' && confirm(t('cClear'))) { items = []; saveItems(); render(); toast(t('tCleared')); }
+  if (name === 'clear' && confirm(t('cClear'))) { items = []; saved = []; saveSaved(); saveItems(); render(); toast(t('tCleared')); }
 }
 
 // ================================================================ イベント
@@ -1170,7 +1221,22 @@ document.addEventListener('click', e => {
   const c = e.target.closest('[data-cancel]');
   if (c) {
     const s = items.find(x => x.id === c.dataset.cancel);
-    if (s) { s.status = 'cancelling'; saveItems(); render(); toast(t('tCancelMarked', { name: s.name })); }
+    if (s) {
+      const prev = s.status;
+      s.status = 'cancelling'; s.cancelledAt = fmtISO(today());
+      saveItems(); render();
+      // 押し間違いに備えて、約8秒「元に戻す」を出す（ボタンにフォーカスを移し、触れている間は消さない）
+      toast(t('tCancelMarked', { name: s.name }), {
+        ms: 8000, label: t('undo'), focus: true,
+        onAction() {
+          const cur = items.find(x => x.id === s.id);
+          if (!cur) return;
+          cur.status = prev; cur.cancelledAt = '';
+          saveItems(); render(); toast(t('tUndone'));
+          $('main').querySelector(`[data-cancel="${CSS.escape(cur.id)}"]`)?.focus(); // 元のボタンにフォーカスを戻す
+        },
+      });
+    }
     return;
   }
   const u = e.target.closest('[data-used]');
@@ -1188,6 +1254,7 @@ document.addEventListener('click', e => {
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     if (!$('fabMenu').hidden) { closeFab(); $('fab').focus(); return; }
+    if (!$('toast').hidden && $('toast').contains(document.activeElement)) { clearTimeout(toastT); hideToast(); return; }
     closeForm(); closeQuick();
   }
   // 一覧の行はキーボード（Enter / Space）でも編集を開ける
@@ -1200,12 +1267,41 @@ document.addEventListener('keydown', e => {
 // 設定画面で許可して戻ってきたとき、アプリを開き直したときに再判定
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshUsage(); });
 
+// 短いお知らせ。opts.label と opts.onAction を渡すと操作ボタン付きで表示し、opts.ms で表示時間を変えられる
 let toastT;
-function toast(msg) {
+function toast(msg, opts = {}) {
   const el = $('toast');
-  el.textContent = msg; el.hidden = false;
-  clearTimeout(toastT); toastT = setTimeout(() => (el.hidden = true), 2600);
+  el.textContent = '';
+  const text = document.createElement('span');
+  text.textContent = msg;
+  el.appendChild(text);
+  el.classList.toggle('has-action', !!opts.label);
+  if (opts.label && opts.onAction) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'toast-btn'; b.textContent = opts.label;
+    b.addEventListener('click', e => {
+      e.stopPropagation();
+      clearTimeout(toastT); el.hidden = true;
+      opts.onAction();
+    });
+    el.appendChild(b);
+  }
+  el.hidden = false;
+  toastMs = opts.ms || 2600;
+  clearTimeout(toastT);
+  toastT = setTimeout(hideToast, toastMs);
+  if (opts.focus) el.querySelector('.toast-btn')?.focus({ preventScroll: true });
 }
+let toastMs = 2600;
+function hideToast() {
+  const el = $('toast');
+  const hadFocus = el.contains(document.activeElement);
+  el.hidden = true;
+  if (hadFocus) $('main').focus({ preventScroll: true }); // フォーカスが行き場を失わないように
+}
+// マウスやフォーカスがお知らせの上にある間は消さない
+['mouseenter', 'focusin'].forEach(ev => $('toast').addEventListener(ev, () => clearTimeout(toastT)));
+['mouseleave', 'focusout'].forEach(ev => $('toast').addEventListener(ev, () => { clearTimeout(toastT); if (!$('toast').hidden) toastT = setTimeout(hideToast, toastMs); }));
 
 // 日付が変わったら再計算（開きっぱなし対策）
 let lastDay = fmtISO(today());
