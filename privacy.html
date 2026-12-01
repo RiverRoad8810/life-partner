@@ -38,14 +38,40 @@
 <script>
 'use strict';
 // 【運営者名】【お問い合わせ先】は公開前に置き換えてください
-const OPERATOR = { ja: 'ライフパートナー開発者', en: 'Life Partner developer', ko: '라이프 파트너 개발자', es: 'Desarrollador de Life Partner' };
+const OPERATOR = { ja: 'ライフパートナー開発者', en: 'Life Partner developer', ko: '라이프 파트너 개발자', es: 'Desarrollador de Life Partner',
+  'zh-CN': '生活伙伴开发者',
+  'zh-TW': '生活夥伴開發者',
+  pt: 'Desenvolvedor do Life Partner',
+  fr: 'Développeur de Life Partner',
+  de: 'Entwickler von Life Partner',
+  id: 'Pengembang Life Partner',
+  vi: 'Nhà phát triển Life Partner',
+  th: 'ผู้พัฒนา Life Partner',
+};
 const CONTACT = {
   ja: 'テスト版のため、ご意見・お問い合わせはこのアプリを紹介した人にお寄せください。',
   en: 'This is a test version. Please send feedback to the person who shared this app with you.',
   ko: '테스트 버전이므로 의견이나 문의는 이 앱을 소개해 준 분께 보내 주세요.',
   es: 'Esta es una versión de prueba. Envía tus comentarios a la persona que te compartió esta app.',
+  'zh-CN': '这是测试版本。如有意见或疑问，请联系向你推荐本应用的人。',
+  'zh-TW': '這是測試版本。如有意見或疑問，請聯絡介紹這個 App 給你的人。',
+  pt: 'Esta é uma versão de teste. Envie seus comentários para a pessoa que compartilhou este app com você.',
+  fr: 'Ceci est une version de test. Merci d’envoyer vos remarques à la personne qui vous a recommandé cette application.',
+  de: 'Dies ist eine Testversion. Bitte senden Sie Feedback an die Person, die Ihnen diese App weitergegeben hat.',
+  id: 'Ini adalah versi uji coba. Silakan kirim masukan kepada orang yang membagikan aplikasi ini kepada Anda.',
+  vi: 'Đây là phiên bản thử nghiệm. Vui lòng gửi góp ý cho người đã giới thiệu ứng dụng này với bạn.',
+  th: 'นี่คือเวอร์ชันทดสอบ โปรดส่งความคิดเห็นถึงผู้ที่แนะนำแอปนี้ให้คุณ',
 };
-const DATE = { ja: '2026年11月30日', en: 'November 30, 2026', ko: '2026년 11월 30일', es: '30 de noviembre de 2026' };
+const DATE = { ja: '2026年11月30日', en: 'November 30, 2026', ko: '2026년 11월 30일', es: '30 de noviembre de 2026',
+  'zh-CN': '2026年11月30日',
+  'zh-TW': '2026年11月30日',
+  pt: '30 de novembro de 2026',
+  fr: '30 novembre 2026',
+  de: '30. November 2026',
+  id: '30 November 2026',
+  vi: 'Ngày 30 tháng 11 năm 2026',
+  th: '30 พฤศจิกายน 2569',
+};
 
 const DOC = {
   ja: { app: 'ライフパートナー', back: '← アプリに戻る', title: 'プライバシーポリシー・利用規約', meta: `制定日：${DATE.ja} ／ 運営者：${OPERATOR.ja}`,
@@ -116,19 +142,157 @@ const DOC = {
       ['tos', '5. Marcas', '<p>Los nombres de servicios que aparecen en esta app son marcas comerciales o registradas de sus respectivos titulares. Esta app no está afiliada, respaldada ni patrocinada por ninguno de ellos.</p>'],
       ['tos', '6. Contacto', `<p>${CONTACT.es}</p>`],
     ] },
+  'zh-CN': { app: '生活伙伴', back: '← 返回应用', title: '隐私政策与使用条款', meta: `生效日期：${DATE['zh-CN']} / 运营者：${OPERATOR['zh-CN']}`,
+    summary: ['你录入的数据只保存在你的设备上，不会发送给我们。', '不使用访问统计、广告或 Cookie 跟踪。', '在 Android 版中允许“使用情况访问权限”时，使用情况数据同样只在你的设备上使用。', '显示的付款日和金额仅供参考。准确的扣费日期请以各服务为准。'],
+    summaryTitle: '简而言之', pp: '隐私政策', tos: '使用条款',
+    sections: [
+      ['pp', '1. 收集的信息', '<p>本应用不收集个人信息。你录入的服务名称、金额、付款日等数据仅保存在你设备的本地存储中，不会发送到运营者的服务器或任何其他地方。</p>'],
+      ['pp', '2. 应用使用情况数据（仅限 Android 版）', '<p>仅当你将订阅与手机应用关联，并在设备设置中授予“使用情况访问权限”时，Android 版才会读取所关联应用在过去 30 天内的使用时长及最后使用时间。此外，为方便你选择要关联的应用，还会显示主屏幕上出现的应用列表。</p><ul><li>这些信息仅用于估算和显示各项订阅的使用频率，不会离开你的设备。</li><li>你可以随时在设备设置（使用情况访问权限）中撤销该权限。撤销后，使用频率改为手动录入。</li></ul>'],
+      ['pp', '3. 访问统计、广告与 Cookie', '<p>本应用不使用任何访问统计工具、广告或用于跟踪的 Cookie。</p>'],
+      ['pp', '4. 托管服务器的日志', '<p>提供网页版文件的托管服务（例如 GitHub Pages）可能会出于运营需要记录 IP 地址等信息。这些记录依照该服务提供方的隐私政策处理，运营者不会用其识别用户身份。</p>'],
+      ['pp', '5. 设备上的数据', '<ul><li>由于数据保存在你自己的设备上，数据的管理由你自行负责。</li><li>卸载应用、清除浏览器数据或更换设备等都可能导致数据丢失。请定期保存备份。</li><li>导出的备份文件、CSV 文件和日历文件，请自行妥善管理。</li></ul>'],
+      ['pp', '6. 政策的变更', '<p>本政策如有变更，将在本页面公布。如将来引入访问统计或广告，将事先修订本政策。</p>'],
+      ['tos', '1. 关于本应用', '<p>本应用是一款免费工具，用于整理和显示你录入的订阅及固定支出信息。使用本应用即表示你同意本条款。</p>'],
+      ['tos', '2. 关于显示内容', '<ul><li>付款日、合计金额、节省金额、使用频率判断及提醒等，均是根据你的录入内容和设备记录自动计算的<b>参考值</b>。</li><li>实际扣费日期、金额、免费试用结束时间及取消期限，请务必以各服务为准。</li><li>在本应用中将订阅标记为“待取消”，并不会实际取消该订阅。</li></ul>'],
+      ['tos', '3. 免责声明', '<p>运营者不对本应用的准确性、完整性或实用性作任何保证。对于因使用或无法使用本应用而产生的任何损失（包括遗漏续费或扣费、数据丢失等），除因运营者故意或重大过失所致的情形外，运营者不承担责任。</p>'],
+      ['tos', '4. 服务的变更与终止', '<p>运营者可能在不事先通知的情况下变更本应用的内容或终止提供。</p>'],
+      ['tos', '5. 关于商标', '<p>本应用中显示的服务名称是其各自所有者的商标或注册商标。本应用与这些服务的提供方没有任何关联，也未获得其合作、认可或赞助。</p>'],
+      ['tos', '6. 联系方式', `<p>${CONTACT['zh-CN']}</p>`],
+    ] },
+  'zh-TW': { app: '生活夥伴', back: '← 返回 App', title: '隱私權政策與使用條款', meta: `生效日期：${DATE['zh-TW']} / 營運者：${OPERATOR['zh-TW']}`,
+    summary: ['你輸入的資料只會儲存在你的裝置上，不會傳送給我們。', '不使用流量分析、廣告或 Cookie 追蹤。', '在 Android 版允許「使用情況存取權」時，使用情況資料同樣只在你的裝置上使用。', '顯示的付款日和金額僅供參考。確切的扣款日期請以各服務為準。'],
+    summaryTitle: '簡單來說', pp: '隱私權政策', tos: '使用條款',
+    sections: [
+      ['pp', '1. 蒐集的資訊', '<p>本 App 不蒐集個人資料。你輸入的服務名稱、金額、付款日等資料只會儲存在你裝置的本機儲存空間中，不會傳送到營運者的伺服器或其他任何地方。</p>'],
+      ['pp', '2. App 使用情況資料（僅限 Android 版）', '<p>只有在你將訂閱與手機 App 連結，並於裝置設定中授予「使用情況存取權」時，Android 版才會讀取所連結 App 在過去 30 天內的使用時間及最後使用時間。此外，為了方便你選擇要連結的 App，也會顯示主畫面上的 App 清單。</p><ul><li>這些資訊只用於估算及顯示各項訂閱的使用頻率，不會離開你的裝置。</li><li>你可以隨時在裝置設定（使用情況存取權）中撤銷權限。撤銷後，使用頻率會改為手動輸入。</li></ul>'],
+      ['pp', '3. 流量分析、廣告與 Cookie', '<p>本 App 不使用任何流量分析工具、廣告或用於追蹤的 Cookie。</p>'],
+      ['pp', '4. 代管伺服器的紀錄', '<p>提供網頁版檔案的代管服務（例如 GitHub Pages）可能會基於營運需要記錄 IP 位址等資訊。這些紀錄依該服務提供者的隱私權政策處理，營運者不會用來識別使用者身分。</p>'],
+      ['pp', '5. 裝置上的資料', '<ul><li>由於資料儲存在你自己的裝置上，資料的管理由你自行負責。</li><li>解除安裝 App、清除瀏覽器資料或更換裝置等，都可能導致資料遺失。請定期儲存備份。</li><li>匯出的備份檔、CSV 檔及行事曆檔案，請自行妥善管理。</li></ul>'],
+      ['pp', '6. 政策的變更', '<p>本政策如有變更，將於本頁面公告。若日後導入流量分析或廣告，將事先修訂本政策。</p>'],
+      ['tos', '1. 關於本 App', '<p>本 App 是一款免費工具，用來整理並顯示你輸入的訂閱及固定支出資訊。使用本 App 即表示你同意本條款。</p>'],
+      ['tos', '2. 關於顯示內容', '<ul><li>付款日、合計金額、節省金額、使用頻率判斷及提醒等，都是依你的輸入內容和裝置紀錄自動計算的<b>參考值</b>。</li><li>實際扣款日期、金額、免費試用結束時間及取消期限，請務必以各服務為準。</li><li>在本 App 中將訂閱標記為「預計取消」，並不會實際取消該訂閱。</li></ul>'],
+      ['tos', '3. 免責聲明', '<p>營運者不保證本 App 的正確性、完整性或實用性。對於因使用或無法使用本 App 所產生的任何損害（包括漏看續訂或扣款、資料遺失等），除因營運者故意或重大過失所致者外，營運者不負賠償責任。</p>'],
+      ['tos', '4. 服務的變更與終止', '<p>營運者得不經事先通知，變更本 App 的內容或終止提供。</p>'],
+      ['tos', '5. 關於商標', '<p>本 App 中顯示的服務名稱為各所有者的商標或註冊商標。本 App 與這些服務的提供者沒有任何關係，亦未獲得其合作、認可或贊助。</p>'],
+      ['tos', '6. 聯絡方式', `<p>${CONTACT['zh-TW']}</p>`],
+    ] },
+  pt: { app: 'Life Partner', back: '← Voltar ao app', title: 'Política de Privacidade e Termos de Uso', meta: `Em vigor desde: ${DATE.pt} / Responsável: ${OPERATOR.pt}`,
+    summary: ['Os dados que você insere ficam salvos apenas no seu dispositivo. Eles nunca são enviados para nós.', 'Sem ferramentas de análise, sem anúncios e sem cookies de rastreamento.', 'Se você permitir o “Acesso ao uso” no app para Android, os dados de uso também são usados apenas no seu dispositivo.', 'As datas e os valores de pagamento são estimativas. Confira sempre a data exata de cobrança em cada serviço.'],
+    summaryTitle: 'Em resumo', pp: 'Política de Privacidade', tos: 'Termos de Uso',
+    sections: [
+      ['pp', '1. Informações que coletamos', '<p>Este app não coleta informações pessoais. Os nomes de serviços, valores, datas de cobrança e demais dados que você insere ficam salvos apenas no armazenamento local do seu dispositivo e nunca são enviados aos servidores do responsável nem a qualquer outro lugar.</p>'],
+      ['pp', '2. Dados de uso de apps (somente app para Android)', '<p>Somente se você vincular uma assinatura a um app do celular e conceder o “Acesso ao uso” nas configurações do dispositivo, o app para Android lê por quanto tempo você usou os apps vinculados nos últimos 30 dias e quando os usou pela última vez. Para que você possa escolher qual app vincular, ele também mostra a lista de apps que aparecem na sua tela inicial.</p><ul><li>Essas informações são usadas apenas para estimar e mostrar com que frequência você usa cada assinatura, e nunca saem do seu dispositivo.</li><li>Você pode revogar a permissão a qualquer momento nas configurações do dispositivo (Acesso ao uso). Depois disso, o uso passa a ser informado manualmente.</li></ul>'],
+      ['pp', '3. Análise, anúncios e cookies', '<p>Este app não usa ferramentas de análise, anúncios nem cookies de rastreamento.</p>'],
+      ['pp', '4. Registros do servidor de hospedagem', '<p>O serviço de hospedagem que disponibiliza a versão web (por exemplo, o GitHub Pages) pode registrar endereços IP e informações semelhantes para operar o serviço. Esses registros são tratados de acordo com a política de privacidade desse provedor, e o responsável não os utiliza para identificar usuários.</p>'],
+      ['pp', '5. Dados no seu dispositivo', '<ul><li>Como os dados ficam salvos no seu próprio dispositivo, a gestão deles é de sua responsabilidade.</li><li>Os dados podem ser perdidos se você desinstalar o app, limpar os dados do navegador ou trocar de dispositivo. Salve backups regularmente.</li><li>Você é responsável pelos arquivos de backup, CSV ou de agenda que exportar.</li></ul>'],
+      ['pp', '6. Alterações nesta política', '<p>Qualquer alteração será comunicada nesta página. Se algum dia passarmos a usar ferramentas de análise ou anúncios, esta política será atualizada antes disso.</p>'],
+      ['tos', '1. Sobre este app', '<p>Este app é uma ferramenta gratuita que organiza e exibe as informações de assinaturas e contas fixas que você insere. Ao usar o app, você concorda com estes termos.</p>'],
+      ['tos', '2. Informações exibidas', '<ul><li>As datas de pagamento, totais, economias, níveis de uso e avisos são <b>estimativas</b> calculadas automaticamente a partir do que você inseriu e dos registros do seu dispositivo.</li><li>Confirme sempre a data real de cobrança, o valor, o fim do teste grátis e o prazo de cancelamento em cada serviço.</li><li>Marcar uma assinatura como “cancelando” neste app não a cancela.</li></ul>'],
+      ['tos', '3. Isenção de responsabilidade', '<p>O responsável não garante a exatidão, a completude nem a utilidade deste app. Exceto em casos de dolo ou culpa grave do responsável, ele não se responsabiliza por danos decorrentes do uso ou da impossibilidade de uso deste app (incluindo renovações ou cobranças não percebidas e perda de dados).</p>'],
+      ['tos', '4. Alterações e descontinuação', '<p>O responsável pode alterar ou descontinuar o app sem aviso prévio.</p>'],
+      ['tos', '5. Marcas', '<p>Os nomes de serviços exibidos neste app são marcas comerciais ou registradas de seus respectivos titulares. Este app não tem vínculo com nenhum desses serviços, nem é endossado ou patrocinado por eles.</p>'],
+      ['tos', '6. Contato', `<p>${CONTACT.pt}</p>`],
+    ] },
+  fr: { app: 'Life Partner', back: '← Retour à l’application', title: 'Politique de confidentialité et conditions d’utilisation', meta: `En vigueur depuis le : ${DATE.fr} / Éditeur : ${OPERATOR.fr}`,
+    summary: ['Les données que vous saisissez sont enregistrées uniquement sur votre appareil. Elles ne nous sont jamais envoyées.', 'Aucun outil de mesure d’audience, aucune publicité, aucun cookie de suivi.', 'Si vous autorisez « Accès aux données d’utilisation » dans l’application Android, ces données sont elles aussi utilisées uniquement sur votre appareil.', 'Les dates et montants de paiement sont des estimations. Vérifiez toujours la date exacte de prélèvement auprès de chaque service.'],
+    summaryTitle: 'En bref', pp: 'Politique de confidentialité', tos: 'Conditions d’utilisation',
+    sections: [
+      ['pp', '1. Informations collectées', '<p>Cette application ne collecte aucune donnée personnelle. Les noms de services, montants, dates de prélèvement et autres données que vous saisissez sont enregistrés uniquement dans le stockage local de votre appareil et ne sont jamais envoyés aux serveurs de l’éditeur ni ailleurs.</p>'],
+      ['pp', '2. Données d’utilisation des applications (application Android uniquement)', '<p>Uniquement si vous associez un abonnement à une application du téléphone et accordez « Accès aux données d’utilisation » dans les réglages de l’appareil, l’application Android lit la durée d’utilisation des applications associées sur les 30 derniers jours et la date de leur dernière utilisation. Pour vous permettre de choisir l’application à associer, elle affiche également la liste des applications présentes sur votre écran d’accueil.</p><ul><li>Ces informations servent uniquement à estimer et afficher la fréquence d’utilisation de chaque abonnement, et ne quittent jamais votre appareil.</li><li>Vous pouvez retirer l’autorisation à tout moment dans les réglages de l’appareil (Accès aux données d’utilisation). L’utilisation est alors saisie manuellement.</li></ul>'],
+      ['pp', '3. Mesure d’audience, publicité et cookies', '<p>Cette application n’utilise aucun outil de mesure d’audience, aucune publicité ni aucun cookie de suivi.</p>'],
+      ['pp', '4. Journaux du serveur d’hébergement', '<p>Le service d’hébergement qui diffuse la version web (par exemple GitHub Pages) peut enregistrer les adresses IP et des informations similaires pour le fonctionnement de son service. Ces journaux sont traités conformément à la politique de confidentialité de ce prestataire, et l’éditeur ne les utilise pas pour identifier les utilisateurs.</p>'],
+      ['pp', '5. Données sur votre appareil', '<ul><li>Les données étant enregistrées sur votre propre appareil, leur gestion relève de votre responsabilité.</li><li>Les données peuvent être perdues si vous désinstallez l’application, effacez les données du navigateur ou changez d’appareil. Enregistrez régulièrement des sauvegardes.</li><li>Vous êtes responsable des fichiers de sauvegarde, CSV ou de calendrier que vous exportez.</li></ul>'],
+      ['pp', '6. Modifications de cette politique', '<p>Toute modification sera annoncée sur cette page. Si nous introduisons un jour un outil de mesure d’audience ou de la publicité, cette politique sera mise à jour au préalable.</p>'],
+      ['tos', '1. À propos de cette application', '<p>Cette application est un outil gratuit qui organise et affiche les informations d’abonnements et de factures régulières que vous saisissez. En utilisant l’application, vous acceptez les présentes conditions.</p>'],
+      ['tos', '2. Informations affichées', '<ul><li>Les dates de paiement, totaux, économies, niveaux d’utilisation et rappels sont des <b>estimations</b> calculées automatiquement à partir de vos saisies et des données de votre appareil.</li><li>Vérifiez toujours la date réelle de prélèvement, le montant, la fin de l’essai gratuit et le délai de résiliation auprès de chaque service.</li><li>Indiquer un abonnement comme « résiliation prévue » dans cette application ne le résilie pas.</li></ul>'],
+      ['tos', '3. Limitation de responsabilité', '<p>L’éditeur ne garantit pas l’exactitude, l’exhaustivité ni l’utilité de cette application. Sauf faute intentionnelle ou faute lourde de sa part, l’éditeur ne saurait être tenu responsable des dommages résultant de l’utilisation ou de l’impossibilité d’utiliser cette application (y compris les renouvellements ou prélèvements non anticipés et la perte de données).</p>'],
+      ['tos', '4. Modification et arrêt du service', '<p>L’éditeur peut modifier l’application ou cesser de la proposer sans préavis.</p>'],
+      ['tos', '5. Marques', '<p>Les noms de services affichés dans cette application sont des marques commerciales ou déposées de leurs propriétaires respectifs. Cette application n’est ni affiliée à ces services, ni approuvée, ni sponsorisée par eux.</p>'],
+      ['tos', '6. Contact', `<p>${CONTACT.fr}</p>`],
+    ] },
+  de: { app: 'Life Partner', back: '← Zurück zur App', title: 'Datenschutzerklärung & Nutzungsbedingungen', meta: `Gültig ab: ${DATE.de} / Betreiber: ${OPERATOR.de}`,
+    summary: ['Ihre Eingaben werden nur auf Ihrem Gerät gespeichert. Sie werden nie an uns gesendet.', 'Keine Analyse-Tools, keine Werbung, keine Tracking-Cookies.', 'Wenn Sie in der Android-App den „Zugriff auf Nutzungsdaten“ erlauben, werden auch diese Daten nur auf Ihrem Gerät verwendet.', 'Zahltermine und Beträge sind Schätzungen. Prüfen Sie das genaue Abbuchungsdatum immer beim jeweiligen Anbieter.'],
+    summaryTitle: 'Kurz gesagt', pp: 'Datenschutzerklärung', tos: 'Nutzungsbedingungen',
+    sections: [
+      ['pp', '1. Erhobene Daten', '<p>Diese App erhebt keine personenbezogenen Daten. Namen der Dienste, Beträge, Abbuchungstermine und andere Daten, die Sie eingeben, werden nur im lokalen Speicher Ihres Geräts abgelegt und weder an Server des Betreibers noch an andere Stellen gesendet.</p>'],
+      ['pp', '2. App-Nutzungsdaten (nur Android-App)', '<p>Nur wenn Sie ein Abo mit einer App auf Ihrem Handy verknüpfen und in den Geräteeinstellungen den „Zugriff auf Nutzungsdaten“ erlauben, liest die Android-App aus, wie lange Sie die verknüpften Apps in den letzten 30 Tagen genutzt haben und wann Sie sie zuletzt verwendet haben. Damit Sie eine App zum Verknüpfen auswählen können, zeigt sie außerdem eine Liste der Apps an, die auf Ihrem Startbildschirm erscheinen.</p><ul><li>Diese Informationen werden nur verwendet, um einzuschätzen und anzuzeigen, wie oft Sie ein Abo nutzen, und verlassen Ihr Gerät nicht.</li><li>Sie können die Berechtigung jederzeit in den Geräteeinstellungen (Zugriff auf Nutzungsdaten) widerrufen. Danach wird die Nutzung manuell eingegeben.</li></ul>'],
+      ['pp', '3. Analyse, Werbung und Cookies', '<p>Diese App verwendet keine Analyse-Tools, keine Werbung und keine Tracking-Cookies.</p>'],
+      ['pp', '4. Protokolle des Hosting-Servers', '<p>Der Hosting-Dienst, der die Webversion bereitstellt (z. B. GitHub Pages), kann für den Betrieb seines Dienstes IP-Adressen und ähnliche Informationen protokollieren. Diese Daten werden nach der Datenschutzerklärung des jeweiligen Anbieters behandelt; der Betreiber nutzt sie nicht, um Nutzer zu identifizieren.</p>'],
+      ['pp', '5. Daten auf Ihrem Gerät', '<ul><li>Da die Daten auf Ihrem eigenen Gerät gespeichert sind, sind Sie für deren Verwaltung verantwortlich.</li><li>Daten können verloren gehen, wenn Sie die App deinstallieren, Browserdaten löschen oder das Gerät wechseln. Bitte speichern Sie regelmäßig ein Backup.</li><li>Für exportierte Backup-, CSV- oder Kalenderdateien sind Sie selbst verantwortlich.</li></ul>'],
+      ['pp', '6. Änderungen dieser Erklärung', '<p>Änderungen werden auf dieser Seite bekannt gegeben. Sollten wir jemals Analyse-Tools oder Werbung einführen, wird diese Erklärung vorher aktualisiert.</p>'],
+      ['tos', '1. Über diese App', '<p>Diese App ist ein kostenloses Werkzeug, das die von Ihnen eingegebenen Informationen zu Abos und Fixkosten ordnet und anzeigt. Mit der Nutzung der App stimmen Sie diesen Bedingungen zu.</p>'],
+      ['tos', '2. Angezeigte Informationen', '<ul><li>Zahltermine, Summen, Ersparnisse, Nutzungsstufen und Erinnerungen sind <b>Schätzungen</b>, die automatisch aus Ihren Eingaben und den Aufzeichnungen Ihres Geräts berechnet werden.</li><li>Prüfen Sie das tatsächliche Abbuchungsdatum, den Betrag, das Ende der Testphase und die Kündigungsfrist immer beim jeweiligen Anbieter.</li><li>Wenn Sie ein Abo in dieser App als „Wird gekündigt“ markieren, wird es dadurch nicht gekündigt.</li></ul>'],
+      ['tos', '3. Haftungsausschluss', '<p>Der Betreiber übernimmt keine Gewähr für die Richtigkeit, Vollständigkeit oder Nützlichkeit dieser App. Außer bei Vorsatz oder grober Fahrlässigkeit des Betreibers haftet der Betreiber nicht für Schäden, die aus der Nutzung oder der Unmöglichkeit der Nutzung dieser App entstehen (einschließlich übersehener Verlängerungen oder Abbuchungen und Datenverlust).</p>'],
+      ['tos', '4. Änderung und Einstellung', '<p>Der Betreiber kann die App ohne Vorankündigung ändern oder einstellen.</p>'],
+      ['tos', '5. Marken', '<p>Die in dieser App angezeigten Namen von Diensten sind Marken oder eingetragene Marken ihrer jeweiligen Inhaber. Diese App steht in keiner Verbindung zu diesen Diensten und wird von ihnen weder unterstützt noch gesponsert.</p>'],
+      ['tos', '6. Kontakt', `<p>${CONTACT.de}</p>`],
+    ] },
+  id: { app: 'Life Partner', back: '← Kembali ke aplikasi', title: 'Kebijakan Privasi & Ketentuan Penggunaan', meta: `Berlaku sejak: ${DATE.id} / Pengelola: ${OPERATOR.id}`,
+    summary: ['Data yang Anda masukkan hanya disimpan di perangkat Anda dan tidak pernah dikirim kepada kami.', 'Tanpa analitik, tanpa iklan, tanpa cookie pelacak.', 'Jika Anda mengizinkan “Akses data penggunaan” di aplikasi Android, data penggunaan juga hanya dipakai di perangkat Anda.', 'Tanggal dan jumlah pembayaran adalah perkiraan. Selalu periksa tanggal tagihan yang tepat di masing-masing layanan.'],
+    summaryTitle: 'Singkatnya', pp: 'Kebijakan Privasi', tos: 'Ketentuan Penggunaan',
+    sections: [
+      ['pp', '1. Informasi yang kami kumpulkan', '<p>Aplikasi ini tidak mengumpulkan informasi pribadi. Nama layanan, jumlah, tanggal tagihan, dan data lain yang Anda masukkan hanya disimpan di penyimpanan lokal perangkat Anda dan tidak pernah dikirim ke server pengelola atau ke mana pun.</p>'],
+      ['pp', '2. Data penggunaan aplikasi (khusus aplikasi Android)', '<p>Hanya jika Anda menautkan langganan ke aplikasi di ponsel dan memberikan izin “Akses data penggunaan” di pengaturan perangkat, aplikasi Android akan membaca berapa lama Anda menggunakan aplikasi yang ditautkan selama 30 hari terakhir dan kapan terakhir kali Anda menggunakannya. Agar Anda dapat memilih aplikasi yang akan ditautkan, aplikasi ini juga menampilkan daftar aplikasi yang muncul di layar utama Anda.</p><ul><li>Informasi ini hanya digunakan untuk memperkirakan dan menampilkan seberapa sering Anda menggunakan setiap langganan, dan tidak pernah keluar dari perangkat Anda.</li><li>Anda dapat mencabut izin ini kapan saja di pengaturan perangkat (Akses data penggunaan). Setelah itu, penggunaan dimasukkan secara manual.</li></ul>'],
+      ['pp', '3. Analitik, iklan, dan cookie', '<p>Aplikasi ini tidak menggunakan alat analitik, iklan, maupun cookie pelacak.</p>'],
+      ['pp', '4. Log server hosting', '<p>Layanan hosting yang menyajikan versi web (mis. GitHub Pages) dapat mencatat alamat IP dan informasi serupa untuk menjalankan layanannya. Catatan tersebut ditangani sesuai kebijakan privasi penyedia tersebut, dan pengelola tidak menggunakannya untuk mengidentifikasi pengguna.</p>'],
+      ['pp', '5. Data di perangkat Anda', '<ul><li>Karena data disimpan di perangkat Anda sendiri, Anda bertanggung jawab untuk mengelolanya.</li><li>Data dapat hilang jika Anda menghapus aplikasi, menghapus data browser, atau berganti perangkat. Simpan cadangan secara berkala.</li><li>Anda bertanggung jawab atas file cadangan, CSV, atau kalender yang Anda ekspor.</li></ul>'],
+      ['pp', '6. Perubahan kebijakan ini', '<p>Setiap perubahan akan diumumkan di halaman ini. Jika kami suatu saat menerapkan analitik atau iklan, kebijakan ini akan diperbarui terlebih dahulu.</p>'],
+      ['tos', '1. Tentang aplikasi ini', '<p>Aplikasi ini adalah alat gratis yang merapikan dan menampilkan informasi langganan dan tagihan yang Anda masukkan. Dengan menggunakan aplikasi ini, Anda menyetujui ketentuan ini.</p>'],
+      ['tos', '2. Informasi yang ditampilkan', '<ul><li>Tanggal pembayaran, total, penghematan, tingkat penggunaan, dan pengingat adalah <b>perkiraan</b> yang dihitung secara otomatis dari data yang Anda masukkan dan catatan perangkat Anda.</li><li>Selalu pastikan tanggal tagihan, jumlah, waktu berakhirnya uji coba, dan batas waktu pembatalan yang sebenarnya di masing-masing layanan.</li><li>Menandai langganan sebagai “Akan dibatalkan” di aplikasi ini tidak membatalkan langganan tersebut.</li></ul>'],
+      ['tos', '3. Penafian', '<p>Pengelola tidak memberikan jaminan apa pun atas ketepatan, kelengkapan, atau kegunaan aplikasi ini. Kecuali dalam hal kesengajaan atau kelalaian berat dari pengelola, pengelola tidak bertanggung jawab atas kerugian yang timbul dari penggunaan atau ketidakmampuan menggunakan aplikasi ini (termasuk perpanjangan atau tagihan yang terlewat dan kehilangan data).</p>'],
+      ['tos', '4. Perubahan dan penghentian', '<p>Pengelola dapat mengubah atau menghentikan aplikasi ini tanpa pemberitahuan.</p>'],
+      ['tos', '5. Merek dagang', '<p>Nama layanan yang ditampilkan di aplikasi ini adalah merek dagang atau merek dagang terdaftar milik pemiliknya masing-masing. Aplikasi ini tidak berafiliasi dengan, tidak didukung oleh, dan tidak disponsori oleh layanan mana pun tersebut.</p>'],
+      ['tos', '6. Kontak', `<p>${CONTACT.id}</p>`],
+    ] },
+  vi: { app: 'Life Partner', back: '← Quay lại ứng dụng', title: 'Chính sách quyền riêng tư và Điều khoản sử dụng', meta: `Có hiệu lực từ: ${DATE.vi} / Đơn vị vận hành: ${OPERATOR.vi}`,
+    summary: ['Dữ liệu bạn nhập chỉ được lưu trên thiết bị của bạn. Dữ liệu không bao giờ được gửi cho chúng tôi.', 'Không dùng công cụ phân tích, không quảng cáo, không cookie theo dõi.', 'Nếu bạn cho phép “Quyền truy cập dữ liệu sử dụng” trong ứng dụng Android, dữ liệu sử dụng cũng chỉ được dùng trên thiết bị của bạn.', 'Ngày và số tiền thanh toán là ước tính. Hãy luôn kiểm tra ngày tính phí chính xác với từng dịch vụ.'],
+    summaryTitle: 'Tóm tắt', pp: 'Chính sách quyền riêng tư', tos: 'Điều khoản sử dụng',
+    sections: [
+      ['pp', '1. Thông tin chúng tôi thu thập', '<p>Ứng dụng này không thu thập thông tin cá nhân. Tên dịch vụ, số tiền, ngày thanh toán và các dữ liệu khác bạn nhập chỉ được lưu trong bộ nhớ cục bộ của thiết bị và không bao giờ được gửi đến máy chủ của đơn vị vận hành hay bất kỳ nơi nào khác.</p>'],
+      ['pp', '2. Dữ liệu sử dụng ứng dụng (chỉ ứng dụng Android)', '<p>Chỉ khi bạn liên kết một gói đăng ký với một ứng dụng trên điện thoại và cấp “Quyền truy cập dữ liệu sử dụng” trong phần cài đặt thiết bị, ứng dụng Android mới đọc thời gian bạn đã dùng các ứng dụng được liên kết trong 30 ngày qua và thời điểm bạn dùng lần cuối. Để bạn chọn ứng dụng cần liên kết, ứng dụng cũng hiển thị danh sách các ứng dụng có trên màn hình chính.</p><ul><li>Thông tin này chỉ được dùng để ước tính và hiển thị mức độ bạn sử dụng từng gói đăng ký, và không bao giờ rời khỏi thiết bị của bạn.</li><li>Bạn có thể thu hồi quyền này bất cứ lúc nào trong phần cài đặt thiết bị (Quyền truy cập dữ liệu sử dụng). Sau đó, mức độ sử dụng sẽ được nhập thủ công.</li></ul>'],
+      ['pp', '3. Công cụ phân tích, quảng cáo và cookie', '<p>Ứng dụng này không sử dụng công cụ phân tích, quảng cáo hay cookie theo dõi.</p>'],
+      ['pp', '4. Nhật ký của máy chủ lưu trữ', '<p>Dịch vụ lưu trữ cung cấp phiên bản web (ví dụ: GitHub Pages) có thể ghi lại địa chỉ IP và các thông tin tương tự để vận hành dịch vụ của họ. Các bản ghi này được xử lý theo chính sách quyền riêng tư của nhà cung cấp đó, và đơn vị vận hành không dùng chúng để nhận diện người dùng.</p>'],
+      ['pp', '5. Dữ liệu trên thiết bị của bạn', '<ul><li>Vì dữ liệu được lưu trên thiết bị của chính bạn, bạn chịu trách nhiệm quản lý dữ liệu đó.</li><li>Dữ liệu có thể bị mất nếu bạn gỡ ứng dụng, xóa dữ liệu trình duyệt hoặc đổi thiết bị. Hãy lưu bản sao lưu định kỳ.</li><li>Bạn chịu trách nhiệm về các tệp sao lưu, CSV hoặc tệp lịch mà bạn xuất ra.</li></ul>'],
+      ['pp', '6. Thay đổi chính sách', '<p>Mọi thay đổi sẽ được thông báo trên trang này. Nếu sau này có áp dụng công cụ phân tích hoặc quảng cáo, chính sách này sẽ được cập nhật trước.</p>'],
+      ['tos', '1. Về ứng dụng', '<p>Ứng dụng này là một công cụ miễn phí giúp sắp xếp và hiển thị thông tin về các gói đăng ký và hóa đơn mà bạn nhập. Khi sử dụng ứng dụng, bạn đồng ý với các điều khoản này.</p>'],
+      ['tos', '2. Thông tin hiển thị', '<ul><li>Ngày thanh toán, tổng số tiền, khoản tiết kiệm, mức độ sử dụng và lời nhắc là các <b>ước tính</b> được tính tự động từ thông tin bạn nhập và từ dữ liệu trên thiết bị của bạn.</li><li>Hãy luôn xác nhận ngày tính phí, số tiền, thời điểm kết thúc dùng thử và hạn hủy thực tế với từng dịch vụ.</li><li>Việc đánh dấu một gói là “sắp hủy” trong ứng dụng này không hủy gói đó.</li></ul>'],
+      ['tos', '3. Miễn trừ trách nhiệm', '<p>Đơn vị vận hành không bảo đảm về tính chính xác, đầy đủ hay hữu ích của ứng dụng này. Trừ trường hợp do lỗi cố ý hoặc sơ suất nghiêm trọng của đơn vị vận hành, đơn vị vận hành không chịu trách nhiệm đối với bất kỳ thiệt hại nào phát sinh từ việc sử dụng hoặc không thể sử dụng ứng dụng này (bao gồm cả việc bỏ sót gia hạn, khoản phí và mất dữ liệu).</p>'],
+      ['tos', '4. Thay đổi và ngừng cung cấp', '<p>Đơn vị vận hành có thể thay đổi hoặc ngừng cung cấp ứng dụng mà không cần báo trước.</p>'],
+      ['tos', '5. Nhãn hiệu', '<p>Tên dịch vụ hiển thị trong ứng dụng này là nhãn hiệu hoặc nhãn hiệu đã đăng ký của chủ sở hữu tương ứng. Ứng dụng này không liên kết với, không được chứng thực hay tài trợ bởi bất kỳ dịch vụ nào trong số đó.</p>'],
+      ['tos', '6. Liên hệ', `<p>${CONTACT.vi}</p>`],
+    ] },
+  th: { app: 'Life Partner', back: '← กลับไปที่แอป', title: 'นโยบายความเป็นส่วนตัวและข้อกำหนดการใช้งาน', meta: `มีผลตั้งแต่: ${DATE.th} / ผู้ให้บริการ: ${OPERATOR.th}`,
+    summary: ['ข้อมูลที่คุณกรอกจัดเก็บไว้ในอุปกรณ์ของคุณเท่านั้น และจะไม่ถูกส่งมาถึงเรา', 'ไม่มีการวิเคราะห์การใช้งาน ไม่มีโฆษณา และไม่มีคุกกี้ติดตาม', 'หากคุณอนุญาต “สิทธิ์เข้าถึงการใช้งาน” ในแอป Android ข้อมูลการใช้งานก็จะใช้ภายในอุปกรณ์ของคุณเท่านั้นเช่นกัน', 'วันชำระเงินและจำนวนเงินเป็นค่าประมาณ โปรดตรวจสอบวันเรียกเก็บเงินที่แน่นอนกับแต่ละบริการเสมอ'],
+    summaryTitle: 'สรุปสั้นๆ', pp: 'นโยบายความเป็นส่วนตัว', tos: 'ข้อกำหนดการใช้งาน',
+    sections: [
+      ['pp', '1. ข้อมูลที่เราเก็บรวบรวม', '<p>แอปนี้ไม่เก็บรวบรวมข้อมูลส่วนบุคคล ชื่อบริการ จำนวนเงิน วันชำระเงิน และข้อมูลอื่นๆ ที่คุณกรอกจะจัดเก็บไว้ในพื้นที่จัดเก็บภายในอุปกรณ์ของคุณเท่านั้น และจะไม่ถูกส่งไปยังเซิร์ฟเวอร์ของผู้ให้บริการหรือที่อื่นใด</p>'],
+      ['pp', '2. ข้อมูลการใช้แอป (เฉพาะแอป Android)', '<p>เฉพาะในกรณีที่คุณเชื่อมรายการสมัครสมาชิกกับแอปในโทรศัพท์และอนุญาต “สิทธิ์เข้าถึงการใช้งาน” ในการตั้งค่าอุปกรณ์ แอป Android จะอ่านระยะเวลาที่คุณใช้แอปที่เชื่อมไว้ในช่วง 30 วันที่ผ่านมา และเวลาที่ใช้ล่าสุด นอกจากนี้ เพื่อให้คุณเลือกแอปที่จะเชื่อมได้ แอปจะแสดงรายชื่อแอปที่ปรากฏบนหน้าจอหลักด้วย</p><ul><li>ข้อมูลนี้ใช้เพื่อประเมินและแสดงความถี่ในการใช้แต่ละรายการเท่านั้น และจะไม่ถูกส่งออกจากอุปกรณ์ของคุณ</li><li>คุณเพิกถอนสิทธิ์นี้ได้ทุกเมื่อในการตั้งค่าอุปกรณ์ (สิทธิ์เข้าถึงการใช้งาน) หลังจากนั้น ความถี่ในการใช้จะกลับไปเป็นการกรอกเอง</li></ul>'],
+      ['pp', '3. การวิเคราะห์การใช้งาน โฆษณา และคุกกี้', '<p>แอปนี้ไม่ใช้เครื่องมือวิเคราะห์การใช้งาน โฆษณา หรือคุกกี้ติดตาม</p>'],
+      ['pp', '4. บันทึกของเซิร์ฟเวอร์โฮสติ้ง', '<p>บริการโฮสติ้งที่ให้บริการเวอร์ชันเว็บ (เช่น GitHub Pages) อาจบันทึกที่อยู่ IP และข้อมูลที่คล้ายกันเพื่อการดำเนินงานของบริการนั้น บันทึกดังกล่าวจะได้รับการจัดการตามนโยบายความเป็นส่วนตัวของผู้ให้บริการรายนั้น และผู้ให้บริการแอปจะไม่นำไปใช้ระบุตัวผู้ใช้</p>'],
+      ['pp', '5. ข้อมูลในอุปกรณ์ของคุณ', '<ul><li>เนื่องจากข้อมูลจัดเก็บไว้ในอุปกรณ์ของคุณเอง คุณจึงเป็นผู้รับผิดชอบในการจัดการข้อมูลนั้น</li><li>ข้อมูลอาจสูญหายหากคุณถอนการติดตั้งแอป ล้างข้อมูลเบราว์เซอร์ หรือเปลี่ยนอุปกรณ์ โปรดบันทึกข้อมูลสำรองเป็นประจำ</li><li>คุณเป็นผู้รับผิดชอบไฟล์ข้อมูลสำรอง ไฟล์ CSV หรือไฟล์ปฏิทินที่คุณส่งออก</li></ul>'],
+      ['pp', '6. การเปลี่ยนแปลงนโยบาย', '<p>การเปลี่ยนแปลงใดๆ จะประกาศไว้ในหน้านี้ หากในอนาคตมีการนำการวิเคราะห์การใช้งานหรือโฆษณามาใช้ นโยบายนี้จะได้รับการปรับปรุงก่อน</p>'],
+      ['tos', '1. เกี่ยวกับแอปนี้', '<p>แอปนี้เป็นเครื่องมือฟรีที่จัดระเบียบและแสดงข้อมูลการสมัครสมาชิกและค่าใช้จ่ายที่คุณกรอก การใช้แอปนี้ถือว่าคุณยอมรับข้อกำหนดเหล่านี้</p>'],
+      ['tos', '2. ข้อมูลที่แสดง', '<ul><li>วันชำระเงิน ยอดรวม ยอดที่ประหยัดได้ ระดับการใช้งาน และการแจ้งเตือน เป็น<b>ค่าประมาณ</b>ที่คำนวณโดยอัตโนมัติจากข้อมูลที่คุณกรอกและจากบันทึกในอุปกรณ์ของคุณ</li><li>โปรดยืนยันวันเรียกเก็บเงิน จำนวนเงิน เวลาสิ้นสุดการทดลองใช้ และกำหนดเวลายกเลิกที่แท้จริงกับแต่ละบริการเสมอ</li><li>การทำเครื่องหมายรายการว่า “จะยกเลิก” ในแอปนี้ไม่ได้เป็นการยกเลิกบริการนั้นจริง</li></ul>'],
+      ['tos', '3. ข้อจำกัดความรับผิด', '<p>ผู้ให้บริการไม่รับประกันความถูกต้อง ความครบถ้วน หรือความเป็นประโยชน์ของแอปนี้ เว้นแต่ในกรณีที่เกิดจากการกระทำโดยเจตนาหรือความประมาทเลินเล่ออย่างร้ายแรงของผู้ให้บริการ ผู้ให้บริการจะไม่รับผิดชอบต่อความเสียหายใดๆ ที่เกิดจากการใช้หรือการไม่สามารถใช้แอปนี้ (รวมถึงการพลาดการต่ออายุหรือการเรียกเก็บเงิน และการสูญหายของข้อมูล)</p>'],
+      ['tos', '4. การเปลี่ยนแปลงและการยุติการให้บริการ', '<p>ผู้ให้บริการอาจเปลี่ยนแปลงหรือยุติการให้บริการแอปนี้โดยไม่ต้องแจ้งให้ทราบล่วงหน้า</p>'],
+      ['tos', '5. เครื่องหมายการค้า', '<p>ชื่อบริการที่แสดงในแอปนี้เป็นเครื่องหมายการค้าหรือเครื่องหมายการค้าจดทะเบียนของเจ้าของแต่ละราย แอปนี้ไม่มีส่วนเกี่ยวข้อง ไม่ได้รับการรับรอง หรือการสนับสนุนจากบริการใดๆ เหล่านั้น</p>'],
+      ['tos', '6. ติดต่อ', `<p>${CONTACT.th}</p>`],
+    ] },
 };
 
 let saved = null;
 try { saved = localStorage.getItem('subsc.lang'); } catch {}
 const q = new URLSearchParams(location.search).get('lang');
-const nav = (navigator.language || 'en').slice(0, 2).toLowerCase();
+const navCode = String(navigator.language || 'en').toLowerCase();
+const nav = navCode.startsWith('zh') ? (!/hans/.test(navCode) && /tw|hk|mo|hant/.test(navCode) ? 'zh-TW' : 'zh-CN') : navCode.slice(0, 2) === 'in' ? 'id' : navCode.slice(0, 2);
 const lang = DOC[q] ? q : DOC[saved] ? saved : DOC[nav] ? nav : 'en';
 const d = DOC[lang];
 document.documentElement.lang = lang;
 document.title = d.title;
 document.getElementById('appName').textContent = d.app;
 document.getElementById('back').textContent = d.back;
-const names = { ja: '日本語', en: 'English', ko: '한국어', es: 'Español' };
+const names = { ja: '日本語', en: 'English', ko: '한국어', es: 'Español', 'zh-CN': '简体中文', 'zh-TW': '繁體中文',
+  pt: 'Português', fr: 'Français', de: 'Deutsch', id: 'Bahasa Indonesia', vi: 'Tiếng Việt', th: 'ไทย' };
 const block = kind => d.sections.filter(s => s[0] === kind).map(s => `<h3>${s[1]}</h3>${s[2]}`).join('');
 document.getElementById('doc').innerHTML = `
   <div class="langs">${Object.keys(DOC).map(k => `<a href="?lang=${k}" class="${k === lang ? 'on' : ''}" lang="${k}">${names[k]}</a>`).join('')}</div>

@@ -1,7 +1,7 @@
 // オフラインでも開けるようにするためのキャッシュ（ネット優先、つながらないときはキャッシュ）
 // 同じ github.io のドメインにある他のアプリのキャッシュには触れない
 const PREFIX = 'subsc-';
-const CACHE = PREFIX + 'v8';
+const CACHE = PREFIX + 'v9';
 const SHELL = ['./', 'index.html', 'privacy.html', 'style.css', 'i18n.js', 'usage.js', 'app.js', 'icon.svg', 'manifest.webmanifest'];
 const SCOPE = self.registration.scope;
 

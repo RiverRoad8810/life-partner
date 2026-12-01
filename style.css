@@ -380,3 +380,4 @@ h2.sec small.saved-total { color: var(--success-ink); }
 .toast-btn:hover { background: rgba(127, 127, 127, .2); }
 .toast-btn:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 #main:focus { outline: none; }
+.review .r .btn { white-space: normal; text-align: center; max-width: 100%; }

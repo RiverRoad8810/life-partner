@@ -8,20 +8,26 @@ const pref = {
   set(k, v) { try { localStorage.setItem('subsc.' + k, v); } catch { /* 保存できない環境 */ } },
 };
 const navLang = (navigator.language || 'en').toLowerCase();
-let lang = LANGS[pref.get('lang')] ? pref.get('lang') : (LANGS[navLang.slice(0, 2)] ? navLang.slice(0, 2) : 'en');
+let lang = LANGS[pref.get('lang')] ? pref.get('lang') : (pickLang(navLang) || 'en');
 const REGION_CUR = { JP: 'JPY', KR: 'KRW', US: 'USD', GB: 'GBP', MX: 'MXN', CO: 'COP', AR: 'ARS', CL: 'CLP', PE: 'PEN', CA: 'CAD', AU: 'AUD', IN: 'INR', BR: 'BRL',
+  CN: 'CNY', TW: 'TWD', HK: 'HKD', SG: 'SGD', ID: 'IDR', VN: 'VND', TH: 'THB', CH: 'CHF', LU: 'EUR',
   ES: 'EUR', DE: 'EUR', FR: 'EUR', IT: 'EUR', NL: 'EUR', PT: 'EUR', IE: 'EUR', AT: 'EUR', BE: 'EUR', FI: 'EUR', GR: 'EUR' };
+// 言語を切り替えたときの通貨（メニューで通貨を自分で選んだ後は、言語を変えても通貨は固定）
+const LANG_CUR = { ja: 'JPY', en: 'USD', ko: 'KRW', es: 'EUR', 'zh-CN': 'CNY', 'zh-TW': 'TWD', pt: 'BRL', fr: 'EUR', de: 'EUR', id: 'IDR', vi: 'VND', th: 'THB' };
 function defaultCurrency() {
-  const region = (navigator.language || '').split('-')[1]?.toUpperCase();
-  return REGION_CUR[region] || { ja: 'JPY', ko: 'KRW', es: 'EUR', en: 'USD' }[lang];
+  // zh-Hant-HK のような書き方でも、2文字の地域コードを取り出す
+  const region = (navigator.language || '').split('-').slice(1).reverse().find(x => /^[a-z]{2}$/i.test(x))?.toUpperCase();
+  return REGION_CUR[region] || LANG_CUR[lang] || 'USD';
 }
 let currency = CURRENCIES.includes(pref.get('currency')) ? pref.get('currency') : defaultCurrency();
-// 言語を切り替えたときの通貨（メニューで通貨を自分で選んだ後は、言語を変えても通貨は固定）
-const LANG_CUR = { ja: 'JPY', en: 'USD', ko: 'KRW', es: 'EUR' };
 // サンプルデータの金額を通貨に合わせるための、円からのおおよその換算率（サンプル専用。実データの換算には使わない）
-const JPY_RATE = { JPY: 1, KRW: 9, USD: 0.0067, EUR: 0.0062, GBP: 0.0053, MXN: 0.12, COP: 27, ARS: 6, CLP: 6.3, PEN: 0.025, CAD: 0.0093, AUD: 0.01, INR: 0.56, BRL: 0.036 };
-const locale = () => (navigator.language && navigator.language.toLowerCase().startsWith(lang) ? navigator.language : { ja: 'ja-JP', en: 'en-US', ko: 'ko-KR', es: 'es-ES' }[lang]);
-const curDigits = (c = currency) => new Intl.NumberFormat('en', { style: 'currency', currency: c }).resolvedOptions().maximumFractionDigits;
+const JPY_RATE = { JPY: 1, KRW: 9, USD: 0.0067, EUR: 0.0062, GBP: 0.0053, MXN: 0.12, COP: 27, ARS: 6, CLP: 6.3, PEN: 0.025, CAD: 0.0093, AUD: 0.01, INR: 0.56, BRL: 0.036,
+  CNY: 0.048, TWD: 0.21, HKD: 0.052, SGD: 0.0089, IDR: 105, VND: 170, THB: 0.23, CHF: 0.0058 };
+const LOCALES = { ja: 'ja-JP', en: 'en-US', ko: 'ko-KR', es: 'es-ES', 'zh-CN': 'zh-CN', 'zh-TW': 'zh-TW', pt: 'pt-BR', fr: 'fr-FR', de: 'de-DE', id: 'id-ID', vi: 'vi-VN', th: 'th-TH' };
+const locale = () => (navigator.language && pickLang(navigator.language) === lang && lang.length === 2 ? navigator.language : LOCALES[lang]);
+// 小数を実際には使わない通貨（規格上は2桁でも、日常の値段は整数）
+const NO_DECIMALS = ['IDR', 'TWD', 'VND', 'KRW', 'JPY', 'CLP'];
+const curDigits = (c = currency) => (NO_DECIMALS.includes(c) ? 0 : new Intl.NumberFormat('en', { style: 'currency', currency: c }).resolvedOptions().maximumFractionDigits);
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
 function t(key, p = {}) {
@@ -59,6 +65,9 @@ const PRESETS = [
   ['pre_news', 'news', ''], ['pre_magazine', 'news', ''], ['pre_gym', 'health', ''], ['pre_yoga', 'health', ''],
   ['pre_life', 'insurance', ''], ['pre_medical', 'insurance', ''], ['pre_car', 'insurance', ''],
   ['pre_power', 'life', ''], ['pre_gas', 'life', ''], ['pre_water', 'life', ''], ['pre_rent', 'life', ''], ['pre_parking', 'life', ''],
+  // 地域のサービス（パッケージ名は未確認のため空。自動判定の対象外）
+  ['iQIYI', 'video', ''], ['Tencent Video', 'video', ''], ['Bilibili', 'video', ''], ['KKBOX', 'music', ''], ['Vidio', 'video', ''],
+  ['Globoplay', 'video', ''], ['Canal+', 'video', ''], ['RTL+', 'video', ''], ['FPT Play', 'video', ''], ['TrueID', 'video', ''],
 ];
 const presetName = p => (p[0].startsWith('pre_') ? t(p[0]) : p[0]);
 const USAGE_KEY = { often: 'uOften', sometimes: 'uSometimes', rarely: 'uRarely' };
@@ -94,7 +103,7 @@ const SAMPLE_DEF = [
 function sampleAmount(i, cur = currency) {
   const rate = JPY_RATE[cur] || 1;
   const raw = SAMPLE_DEF[i][0] * rate;
-  const digits = new Intl.NumberFormat('en', { style: 'currency', currency: cur }).resolvedOptions().maximumFractionDigits;
+  const digits = curDigits(cur);
   if (rate >= 5) return Math.round(raw / 100) * 100;          // ウォン・ペソなど桁の大きい通貨
   if (digits) return Math.max(0.99, Math.round(raw) - 0.01);   // ドル・ユーロなど（9.99 のような値段）
   return Math.round(raw / 10) * 10;                            // 円など
@@ -104,7 +113,7 @@ const sampleNames = l => (I18N[l] || I18N.en).samples.split('|');
 // ================================================================ ユーティリティ
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const money = v => new Intl.NumberFormat(locale(), { style: 'currency', currency, maximumFractionDigits: curDigits() }).format(v || 0);
+const money = v => new Intl.NumberFormat(locale(), { style: 'currency', currency, minimumFractionDigits: curDigits(), maximumFractionDigits: curDigits() }).format(v || 0);
 const moneyShort = v => new Intl.NumberFormat(locale(), { notation: 'compact', maximumFractionDigits: 1 }).format(v || 0);
 const roundAmt = (v, c = currency) => { const f = 10 ** curDigits(c); return Math.round((+v || 0) * f) / f; };
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -826,7 +835,8 @@ $('modalBg').addEventListener('click', e => { if (e.target === $('modalBg') || e
 
 // ================================================================ まとめて登録（初回のかんたん入力）
 // 手順1で候補を選び、手順2で金額と支払日だけ入れて一度に登録する。料金は国や時期で変わるので候補には持たせない
-const QUICK_FIRST = { ja: ['U-NEXT', 'ABEMA'], ko: ['TVING', 'Melon'] }; // 言語ごとに先に出す地域のサービス
+const QUICK_FIRST = { ja: ['U-NEXT', 'ABEMA'], ko: ['TVING', 'Melon'], 'zh-CN': ['iQIYI', 'Tencent Video', 'Bilibili'], 'zh-TW': ['KKBOX', 'iQIYI'],
+  pt: ['Globoplay'], fr: ['Canal+'], de: ['RTL+'], id: ['Vidio'], vi: ['FPT Play'], th: ['TrueID'] }; // 言語ごとに先に出す地域のサービス
 let quick = null; // { step, sel: Set<key>, custom: [{ key, name }], vals: { key: { amount, cycle, day, usage } } }
 let quickBusy = false;
 
